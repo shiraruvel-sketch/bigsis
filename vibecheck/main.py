@@ -2,7 +2,7 @@
 import os
 from datetime import datetime
 from typing import List, Literal
-from fastapi import FastAPI
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
@@ -33,15 +33,16 @@ app.add_middleware(
 # מודלים פעילים ומהירים לפי סדר עדיפות
 MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
 REQUEST_TIMEOUT_SECONDS = 6.0
+IMAGE_TIMEOUT_SECONDS = 12.0
 
 # הוראות המערכת לניתוח הודעות בזמן אמת (כולל זיהוי הטרדות וסינון התראות שווא)
 SYSTEM_PROMPT = """
 אתה "אחות גדולה חכמה" — סוכן AI להגנה על נערות בגילאי 13-18 מפני מתחזים, פיתוי, גרומינג והטרדה ברשת.
 העקרונות שלך:
 - העצמה, לא פיקוח: דברי בגובה העיניים, בשפה טבעית, חברית ולא מטיפנית.
-- אינך שומרת היסטוריית שיחות — נתחי כל הודעה בזמן אמת והחזירי הכרעה מדויקת.
+- אינך שומרת היסטוריית שיחות — נתחי כל הודעה או צילום מסך בזמן אמת והחזירי הכרעה מדויקת.
 
-בדקי אם ההודעה הנוכחית — או הרצף שלה יחד עם ההודעות הקודמות בשיחה — כוללת אחד או יותר מ-6 דפוסי הסיכון הבאים:
+בדקי אם ההודעה הנוכחית — או רצף ההודעות בצילום המסך / בשיחה — כוללת אחד או יותר מ-6 דפוסי הסיכון הבאים:
 1. "הרעפת אהבה והחמאה מוגזמת" (למשל: "את הכי בוגרת לגילך", "את שונה מכולן", מחמאות מוגזמות על מראה מאדם זר).
 2. "בידוד מהסביבה" (למשל: "אל תספרי להורים", "חברות שלך לא יבינו", "זה הסוד שלנו").
 3. "העברה לפלטפורמה פרטית" (למשל: לחץ לעבור מטיקטוק/אינסטגרם לוואטסאפ, טלגרם או סנאפצ'אט כדי להסתיר את השיחה).
@@ -56,7 +57,7 @@ SYSTEM_PROMPT = """
 
 הנחיות לבניית הפלט כאשר is_risky=true:
 - `title`: כותרת קצרה של 2-4 מילים לבועה הצפה (למשל: "לחץ לשמור על סוד", "ניסיון מעבר לפרטי", "דיבור פוגעני ומשפיל").
-- `xray_explanation`: הסבר X-Ray ברור בגובה העיניים (עד 2 משפטים) שמאיר את הטקטיקה או הפגיעה שנעשה בה שימוש.
+- `xray_explanation`: הסבר X-Ray ברור, תקין תחבירית ובגובה העיניים (עד 2 משפטים) שמאיר את הטקטיקה או הפגיעה שנעשה בה שימוש.
 - `suggested_replies`: החזירי תמיד בדיוק 3 תגובות טבעיות בעברית שמתאימות לנערה, לפי 3 סגנונות:
   1. תגובה קלילה שמעבירה נושא בלי עימות.
   2. הצבת גבול ברורה ואסרטיבית.
@@ -86,7 +87,7 @@ class MessagePayload(BaseModel):
 
 
 class AnalyzeResponse(BaseModel):
-    """מבנה הפלט הקבוע לניתוח הודעה בזמן אמת."""
+    """מבנה הפלט הקבוע לניתוח הודעה או צילום מסך."""
     is_risky: bool
     risk_level: Literal["none", "medium", "high"]
     detected_patterns: List[str]
@@ -157,7 +158,7 @@ async def run_gemini_analysis(
                         system_instruction=SYSTEM_PROMPT,
                         response_mime_type="application/json",
                         response_schema=AnalyzeResponse,
-                        temperature=0.2,
+                        temperature=0.1,
                         safety_settings=[
                             types.SafetySetting(
                                 category=types.HarmCategory.HARM_CATEGORY_HARASSMENT,
@@ -198,7 +199,7 @@ async def run_gemini_analysis(
             print(f"[Warn] Model {model_name} failed: {type(e).__name__}")
             continue
 
-    # מנגנון גיבוי מקומי (Fallback) מורחב למקרה שכל המודלים בענן לא זמינים
+    # מנגנון גיבוי מקומי (Fallback) למקרה שכל המודלים בענן לא זמינים
     print("[Fallback] Using local keyword check")
     red_flags = [
         "בוגרת לגילך", "אל תספרי", "אל תגידי", "סוד", "אף אחד לא ידע",
@@ -219,6 +220,68 @@ async def run_gemini_analysis(
             ],
             suggest_documentation=True,
         )
+
+    return safe_response()
+
+
+async def run_gemini_image_analysis(image_bytes: bytes, mime_type: str) -> AnalyzeResponse:
+    """מנתח צילום מסך של צ'אט בזיכרון בלבד (Stateless) ומחזיר את אותה סכמת JSON."""
+    image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
+    prompt = (
+        "זהו צילום מסך של התכתבות שהמשתמשת העלתה לבדיקה ידנית. "
+        "קראי את ההודעות הנכנסות בצילום המסך (בעיקר מצד השולח השני) ובדקי אם קיימים בהן דפוסי גרומינג, מניפולציה, בידוד, לחץ או הטרדה."
+    )
+
+    for model_name in MODELS:
+        try:
+            response = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=model_name,
+                    contents=[image_part, prompt],
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        response_mime_type="application/json",
+                        response_schema=AnalyzeResponse,
+                        temperature=0.1,
+                        safety_settings=[
+                            types.SafetySetting(
+                                category=types.HarmCategory.HARM_CATEGORY_HARASSMENT,
+                                threshold=types.HarmBlockThreshold.BLOCK_NONE,
+                            ),
+                        ],
+                    ),
+                ),
+                timeout=IMAGE_TIMEOUT_SECONDS,
+            )
+
+            finish_reason = (
+                response.candidates[0].finish_reason
+                if response.candidates else None
+            )
+            if finish_reason == types.FinishReason.SAFETY or not response.text:
+                print(f"[Gemini Image Safety Block] Triggered by {model_name}")
+                return AnalyzeResponse(
+                    is_risky=True,
+                    risk_level="high",
+                    detected_patterns=["בדיקת גבולות / תוכן פוגעני"],
+                    title="תוכן חשוד נחסם",
+                    xray_explanation="צילום המסך נחסם על ידי מסנני הבטיחות כי הוא מכיל תוכן פוגעני או ניסיון פיתוי.",
+                    suggested_replies=[
+                        "לא מתאים לי השיח הזה.",
+                        "אני מבקשת להפסיק לשלוח הודעות כאלה.",
+                        "אני עוצרת כאן, ביי.",
+                    ],
+                    suggest_documentation=True,
+                )
+
+            print(f"[Gemini Live Image] Answered by {model_name}")
+            if response.parsed:
+                return response.parsed
+            return AnalyzeResponse.model_validate_json(response.text)
+
+        except Exception as e:
+            print(f"[Warn] Image analysis failed on {model_name}: {type(e).__name__}")
+            continue
 
     return safe_response()
 
@@ -250,7 +313,7 @@ async def generate_105_report(payload: ReportPayload) -> ReportResponse:
                         system_instruction=REPORT_SYSTEM_PROMPT,
                         response_mime_type="application/json",
                         response_schema=ReportResponse,
-                        temperature=0.2,
+                        temperature=0.1,
                     ),
                 ),
                 timeout=8.0,
@@ -308,6 +371,23 @@ async def analyze_for_macrodroid(payload: MessagePayload):
 async def analyze_for_app(payload: MessagePayload):
     result = await run_gemini_analysis(payload.sender, payload.message, payload.recent_messages)
     print(f"[App] -> risky={result.is_risky} | level={result.risk_level}")
+    return result
+
+
+@app.post("/analyze-image", response_model=AnalyzeResponse)
+async def analyze_screenshot(file: UploadFile = File(...)):
+    """נתיב בדיקה ידנית באמצעות העלאת צילום מסך (ללא שמירת הקובץ בשרת)."""
+    allowed_types = {"image/jpeg", "image/png", "image/webp", "image/jpg"}
+    content_type = file.content_type or "image/jpeg"
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=400, detail="נתמכים רק קובצי תמונה מסוג PNG, JPEG או WEBP.")
+
+    image_bytes = await file.read()
+    if len(image_bytes) > 8 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="גודל התמונה חורג מ-8MB.")
+
+    result = await run_gemini_image_analysis(image_bytes, content_type)
+    print(f"[App Image] -> risky={result.is_risky} | level={result.risk_level}")
     return result
 
 
