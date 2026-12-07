@@ -368,7 +368,8 @@ def local_keyword_fallback(
         "בואי לטלגרם", "נעבור לטלגרם", "בואי לסנאפצ'אט", "בואי לפרטי",
         "move to telegram", "switch to telegram",
         # הפחדה ואיום (בניסוחים נקיים)
-        "אני אפיץ", "אפרסם עלייך", "תתחרטי על זה", "אפגע בך",
+        "אני אפיץ", "אפרסם עלייך", "תתחרטי", "אפגע בך",
+        "אם תספרי למישהו", "אף אחד לא סובל אותך",
     ]
 
     if any(flag in combined_lower for flag in behavioral_red_flags):
