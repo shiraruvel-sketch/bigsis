@@ -68,7 +68,7 @@ app.add_middleware(
 MODELS = ["gemini-3.5-flash-lite", "gemini-2.5-flash"]
 
 # הגבלות זמן (Timeouts) לכל סוג משימה כדי שבקשה תקועה לא תחסום את המשתמשת
-REQUEST_TIMEOUT_SECONDS = 6.0   # ניתוח הודעת טקסט בזמן אמת
+REQUEST_TIMEOUT_SECONDS = 3.5   # ניתוח הודעת טקסט בזמן אמת
 IMAGE_TIMEOUT_SECONDS = 12.0    # ניתוח צילום מסך (עיבוד תמונה כבד יותר)
 REPORT_TIMEOUT_SECONDS = 8.0    # ניסוח דוח ראיות למוקד 105
 MAX_IMAGE_BYTES = 8 * 1024 * 1024  # מגבלת גודל קובץ תמונה: 8MB להגנה על זיכרון השרת
