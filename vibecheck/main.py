@@ -78,6 +78,7 @@ async def health_check() -> HealthResponse:
 
 @app.post("/analyze", response_model=AnalyzeResponse)
 @app.post("/analyze-message", response_model=AnalyzeResponse, include_in_schema=False)
+@app.post("/analyze-app", response_model=AnalyzeResponse, include_in_schema=False)
 async def analyze_message(payload: MessagePayload) -> AnalyzeResponse:
     """
     מנתח הודעת צ'אט בזמן אמת (או בבדיקה ידנית) ומחזיר תשובה קבועה בת 7 שדות.
