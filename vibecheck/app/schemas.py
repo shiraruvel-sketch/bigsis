@@ -3,8 +3,8 @@
 מיישמות את חוזה ה-API בן 7 השדות ומשמשות ישירות גם עבור Structured Outputs מול OpenAI.
 """
 
-from typing import List, Literal, Optional
-from pydantic import BaseModel, Field
+from typing import Any, List, Literal, Optional
+from pydantic import BaseModel, Field, model_validator
 
 RiskLevel = Literal["none", "medium", "high"]
 
@@ -71,8 +71,7 @@ class ReportRequest(BaseModel):
         description="הפלטפורמה שבה התקיימה השיחה (למשל WhatsApp, Instagram, Telegram).",
     )
     messages: List[str] = Field(
-        ...,
-        min_length=1,
+        default_factory=list,
         description="רשימת ההודעות החשודות לתיעוד בדוח.",
     )
     detected_patterns: List[str] = Field(
@@ -83,6 +82,53 @@ class ReportRequest(BaseModel):
         default=None,
         description="הערה נוספת של המשתמשת אם תרצה להוסיף הקשר (אופציונלי).",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_report_payload(cls, data: Any) -> Any:
+        """מנרמל שמות שדות וטיפוסים מהאפליקציה כדי למנוע שגיאות 422."""
+        if not isinstance(data, dict):
+            return data
+
+        payload = dict(data)
+
+        raw_messages = payload.get("messages")
+        if not raw_messages:
+            for alias in ("quotes", "suspicious_messages", "evidence", "chat_messages", "message", "quote"):
+                if payload.get(alias):
+                    raw_messages = payload[alias]
+                    break
+
+        if isinstance(raw_messages, str):
+            messages_list = [raw_messages.strip()] if raw_messages.strip() else []
+        elif isinstance(raw_messages, list):
+            messages_list = [str(m).strip() for m in raw_messages if str(m).strip()]
+        else:
+            messages_list = []
+
+        if not messages_list:
+            messages_list = ["תיעוד מתוך צילום מסך (ללא טקסט מוקלד)"]
+
+        payload["messages"] = messages_list
+
+        raw_patterns = payload.get("detected_patterns")
+        if not raw_patterns:
+            for alias in ("patterns", "tags", "risks"):
+                if payload.get(alias):
+                    raw_patterns = payload[alias]
+                    break
+
+        if isinstance(raw_patterns, str):
+            payload["detected_patterns"] = [raw_patterns.strip()] if raw_patterns.strip() else []
+        elif isinstance(raw_patterns, list):
+            payload["detected_patterns"] = [str(p).strip() for p in raw_patterns if str(p).strip()]
+
+        if not payload.get("sender"):
+            payload["sender"] = "לא צוין"
+        if not payload.get("platform"):
+            payload["platform"] = "לא צוינה"
+
+        return payload
 
 
 class ReportAIOutput(BaseModel):
