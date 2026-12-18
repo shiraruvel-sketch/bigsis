@@ -133,14 +133,17 @@ async def analyze_text_message(payload: MessagePayload) -> AnalyzeResponse:
     מנתח הודעת צ'אט בודדת:
     1. סינון מקדים של רעש/מדיה (0 קריאות API).
     2. ניתוח מול OpenAI עם Structured Outputs.
-    3. גיבוי מקומי עדין במקרה של חוסר זמינות.
+    3. שכבת בטיחות דטרמיניסטית לאיומים חמורים/סחיטה וגיבוי מקומי.
     """
     cleaned_message = clean_notification_text(payload.message)
     if is_ignorable_message(cleaned_message):
         return build_safe_response()
 
     if not is_ai_configured():
-        return build_offline_fallback_response(detect_behavioral_red_flag(cleaned_message))
+        return build_offline_fallback_response(
+            detect_behavioral_red_flag(cleaned_message),
+            original_message=cleaned_message,
+        )
 
     user_prompt = _build_text_user_prompt(cleaned_message, payload.recent_messages)
     ai_result = await _call_openai_structured(
@@ -154,9 +157,12 @@ async def analyze_text_message(payload: MessagePayload) -> AnalyzeResponse:
     )
 
     if ai_result is None:
-        return build_offline_fallback_response(detect_behavioral_red_flag(cleaned_message))
+        return build_offline_fallback_response(
+            detect_behavioral_red_flag(cleaned_message),
+            original_message=cleaned_message,
+        )
 
-    return normalize_analysis(ai_result)
+    return normalize_analysis(ai_result, original_message=cleaned_message)
 
 
 async def analyze_image_bytes(image_bytes: bytes, mime_type: str) -> AnalyzeResponse:
@@ -202,6 +208,15 @@ async def generate_105_report(request: ReportRequest) -> ReportResponse:
     if not clean_messages:
         return build_fallback_report(request)
 
+    is_placeholder = any("תיעוד מתוך צילום מסך" in m for m in clean_messages)
+    logger.info(
+        "generate_105_report | msg_count=%d | has_placeholder=%s | patterns_count=%d | has_notes=%s",
+        len(clean_messages),
+        is_placeholder,
+        len(request.detected_patterns),
+        bool(request.notes),
+    )
+
     patterns_text = ", ".join(request.detected_patterns) if request.detected_patterns else "לא צוינו"
     notes_text = _sanitize_for_xml_tag(request.notes, max_len=800) if request.notes else "אין"
     platform_text = _sanitize_for_xml_tag(request.platform or "לא צוינה", max_len=100)
@@ -221,7 +236,7 @@ async def generate_105_report(request: ReportRequest) -> ReportResponse:
         ],
         response_schema=ReportAIOutput,
         timeout_seconds=REPORT_TIMEOUT_SECONDS,
-        temperature=0.2,
+        temperature=0.1,
     )
 
     if ai_output is None:
