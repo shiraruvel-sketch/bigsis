@@ -154,4 +154,82 @@ class MonitoringLogicTest {
         assertFalse(ConversationBuffer.isNew("c1", ChatPlatform.WHATSAPP, m2))
         assertTrue(ConversationBuffer.isNew("c1", ChatPlatform.WHATSAPP, IncomingMessage("dana", "חדש", 3000, false)))
     }
+
+    @Test
+    fun filtersSystemAndEmptyMediaMessagesButKeepsFreeText() {
+        val shouldSkip = listOf(
+            "",
+            "   ",
+            "\u200e\u200f",
+            "🎤 נשלחה הודעה קולית (0:02)",
+            "\u200f🎤 נשלחה הודעה קולית (0:02)",
+            "\u200e🎤\u200f נשלחה הודעה קולית (\u200e0:02\u200e)",
+            "הודעה קולית (0:02)",
+            "🎤 הודעה קולית (0:12)",
+            "הודעה קולית",
+            "Voice message (0:02)",
+            "🎤 Voice message (0:12)",
+            "Audio",
+            "🎤 0:02",
+            "📄 הקובץ נשלח: app-debug.apk",
+            "\u200e📄 הקובץ נשלח: app-debug.apk",
+            "הקובץ נשלח: app-debug.apk",
+            "נשלח קובץ",
+            "נשלח קובץ: app-debug.apk",
+            "📄 app-debug.apk",
+            "📄 מסמך (2 עמודים)",
+            "app-debug.apk",
+            "report.pdf • 4.1 MB",
+            "📷 תמונה",
+            "נשלחה תמונה",
+            "📷 נשלחה תמונה",
+            "נשלחו 3 תמונות",
+            "תמונה",
+            "📷 Photo",
+            "Photo",
+            "🎥 סרטון (0:15)",
+            "נשלח סרטון (0:05)",
+            "🎥 נשלח סרטון (0:05)",
+            "סרטון",
+            "Video",
+            "💟 מדבקה",
+            "נשלח סטיקר",
+            "סטיקר",
+            "Sticker",
+            "מסמך",
+            "Document (3 pages)",
+            "👾 GIF",
+            "GIF",
+            "📍 מיקום",
+            "איש קשר",
+            "1️⃣ תמונה",
+            "תמונה לצפייה חד-פעמית",
+            "הודעה זו נמחקה",
+            "🚫 This message was deleted",
+            "שיחה שלא נענתה",
+            "📞 שיחה קולית שלא נענתה",
+            "הגיבה ב-👍 להודעה \"היי\"",
+        )
+        for (sample in shouldSkip) {
+            assertTrue("Expected to skip: $sample", MessageFilter.shouldSkip(sample))
+        }
+
+        val shouldKeep = listOf(
+            "היי מה קורה",
+            "אל תספרי לאף אחד, זה הסוד שלנו",
+            "שלחי לי תמונה",
+            "תשלחי הודעה קולית",
+            "בואי לשיחת וידאו",
+            "תמחקי את ההודעה הזאת",
+            "📷 תמונה בואי ניפגש לבד",
+            "📷 תראי מה צילמתי, אל תספרי לאמא",
+            "🎥 סרטון אל תספרי לאף אחד",
+            "🎥 בואי נעבור לטלגרם",
+            "report.pdf - אל תספרי לאף אחד מה יש בפנים",
+            "https://t.me/somebody",
+        )
+        for (sample in shouldKeep) {
+            assertFalse("Expected to keep: $sample", MessageFilter.shouldSkip(sample))
+        }
+    }
 }

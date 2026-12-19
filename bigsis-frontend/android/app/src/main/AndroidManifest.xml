@@ -70,6 +70,20 @@
             </intent-filter>
         </service>
 
+        <!-- Live in-chat WhatsApp reader (complements NotificationListener when a chat is open) -->
+        <service
+            android:name=".monitor.BigSisAccessibilityService"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
         <!-- 4.3 / 4.6: keeps protection alive and holds the overlay window -->
         <service
             android:name=".monitor.ProtectionService"

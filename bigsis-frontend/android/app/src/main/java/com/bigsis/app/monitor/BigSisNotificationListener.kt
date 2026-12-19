@@ -73,6 +73,7 @@ class BigSisNotificationListener : NotificationListenerService() {
 
         for (msg in NotificationParser.parse(sbn)) {
             if (msg.isGroup) continue // group messages are not analysed
+            if (MessageFilter.shouldSkip(msg.text)) continue
             val contact = resolveContact(state, msg.sender, platform) ?: continue
             if (!ConversationBuffer.isNew(contact.id, platform, msg)) continue
 

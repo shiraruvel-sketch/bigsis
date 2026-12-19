@@ -70,6 +70,178 @@ object NotificationParser {
     private fun looksLikeGroupTitle(title: String) = title.contains(": ") || title.contains(" @ ")
 }
 
+/**
+ * Filters out automatic WhatsApp / chat-app system and media-only placeholders (e.g.
+ * "📄 הקובץ נשלח: app-debug.apk", "🎤 נשלחה הודעה קולית (0:02)", "📷 תמונה", "הודעה זו נמחקה")
+ * so they are never buffered or sent to `/analyze`. Captions with free text are preserved.
+ */
+object MessageFilter {
+    private val invisible = Regex("[\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff\\ufe0e\\ufe0f]")
+    private val multiSpace = Regex("[\\s\\u00a0\\u202f]+")
+    private val leadingMediaIcon = Regex(
+        "^(?:(?:📄|📷|📸|🖼|🎥|📹|🎤|🎙|🎵|🎧|💟|🏷|👾|🎞|📍|👤|📊|📞|🚫|📎|①|1\\u20e3)\\s*)+",
+    )
+    private val bareDuration = Regex("^\\(?\\d{1,2}:\\d{2}(?::\\d{2})?\\)?$")
+    private val trailingMediaMeta = Regex(
+        "(?:\\s*(?:\\(\\s*(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d+\\s*(?:עמוד(?:ים)?|דף|דפים|pages?)|(?:עמוד|דף)\\s*\\d+|[\\d.,]+\\s*(?:kb|mb|gb|b|bytes?|ק\"ב|מ\"ב))\\s*\\)|[•·]\\s*(?:\\d+\\s*(?:עמוד(?:ים)?|דף|דפים|pages?)|(?:עמוד|דף)\\s*\\d+|[\\d.,]+\\s*(?:kb|mb|gb|b|bytes?|ק\"ב|מ\"ב))))+\\s*$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val passiveMediaPrefix = Regex(
+        "^(?:(?:נשלחה?|נשלחו|התקבלה?|התקבלו)\\s+(?:\\d+\\s+)?|sent\\s+(?:an?\\s+|\\d+\\s+)?|\\d+\\s+)",
+        RegexOption.IGNORE_CASE,
+    )
+    private val passiveMediaSuffix = Regex("\\s+(?:נשלחה?|נשלחו|התקבלה?|התקבלו)$")
+    private val standaloneFileName = Regex(
+        "^[^\\s/\\\\]{1,120}\\.(?:apk|pdf|docx?|xlsx?|pptx?|zip|rar|7z|mp[34]|m4a|wav|ogg|opus|jpe?g|png|gif|webp|heic|mov|avi|mkv|vcf|csv|txt)$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val reactionNotice = Regex(
+        "^(?:הגיב(?:ה|/ה)?\\s+ב-.+\\s+להודעה\\s+\".*\"|reacted\\s+.+\\s+to\\s+\".*\")$",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private val systemPrefixes = listOf(
+        "הקובץ נשלח:",
+        "הקובץ נשלח :",
+        "קובץ נשלח:",
+        "קובץ נשלח :",
+        "נשלח קובץ:",
+        "נשלח קובץ :",
+        "נשלח מסמך:",
+        "נשלח מסמך :",
+        "המסמך נשלח:",
+        "המסמך נשלח :",
+        "הקובץ התקבל:",
+        "קובץ התקבל:",
+        "התקבל קובץ:",
+        "file sent:",
+        "sent a file:",
+        "sent file:",
+        "document sent:",
+        "sent a document:",
+        "ההודעות והשיחות מוצפנות מקצה לקצה",
+        "messages and calls are end-to-end encrypted",
+        "ממתין להודעה זו",
+        "waiting for this message",
+    )
+
+    private val emptyMediaAndSystemLabels = setOf(
+        // Media placeholders (Hebrew)
+        "תמונה",
+        "תמונות",
+        "סרטון",
+        "סרטונים",
+        "וידאו",
+        "הודעה קולית",
+        "הודעות קוליות",
+        "הודעת קול",
+        "קובץ שמע",
+        "קבצי שמע",
+        "אודיו",
+        "שמע",
+        "סטיקר",
+        "סטיקרים",
+        "מדבקה",
+        "מדבקות",
+        "מסמך",
+        "מסמכים",
+        "קובץ",
+        "קבצים",
+        "הקובץ נשלח",
+        "המסמך נשלח",
+        "גיף",
+        "מיקום",
+        "מיקום בזמן אמת",
+        "איש קשר",
+        "אנשי קשר",
+        "סקר",
+        "תמונה לצפייה חד-פעמית",
+        "תמונה לצפייה חד פעמית",
+        "סרטון לצפייה חד-פעמית",
+        "סרטון לצפייה חד פעמית",
+        "הודעה קולית לצפייה חד-פעמית",
+        "הודעה קולית לצפייה חד פעמית",
+        // Media placeholders (English)
+        "photo",
+        "photos",
+        "image",
+        "images",
+        "picture",
+        "pictures",
+        "video",
+        "videos",
+        "voice message",
+        "voice messages",
+        "audio",
+        "sticker",
+        "stickers",
+        "document",
+        "documents",
+        "file",
+        "files",
+        "gif",
+        "location",
+        "live location",
+        "contact",
+        "contacts",
+        "poll",
+        "view once photo",
+        "view once video",
+        "view once voice message",
+        // Deleted / call system notices
+        "הודעה זו נמחקה",
+        "מחקת הודעה זו",
+        "this message was deleted",
+        "you deleted this message",
+        "שיחה שלא נענתה",
+        "שיחה קולית שלא נענתה",
+        "שיחת וידאו שלא נענתה",
+        "שיחה קולית",
+        "שיחת וידאו",
+        "missed call",
+        "missed voice call",
+        "missed video call",
+        "missed group voice call",
+        "missed group video call",
+        "voice call",
+        "video call",
+    )
+
+    fun shouldSkip(raw: String): Boolean {
+        val clean = multiSpace.replace(invisible.replace(raw, ""), " ").trim()
+        if (clean.isEmpty()) return true
+
+        // Document / file system text starting with "📄" (e.g. "📄 הקובץ נשלח: app-debug.apk").
+        if (clean.startsWith("📄")) return true
+
+        val withoutIcon = leadingMediaIcon.replace(clean, "").trim()
+        val hadIcon = withoutIcon.length != clean.length
+        if (withoutIcon.isEmpty()) return true
+        if (hadIcon && bareDuration.matches(withoutIcon)) return true
+
+        val lower = withoutIcon.lowercase()
+        if (systemPrefixes.any { lower.startsWith(it) }) return true
+
+        val withoutMeta = trailingMediaMeta.replace(withoutIcon, "").trim()
+        if (withoutMeta.isEmpty()) return true
+        if (standaloneFileName.matches(withoutMeta)) return true
+
+        val normalizedLabel = withoutMeta.lowercase().trimEnd('.')
+        if (normalizedLabel in emptyMediaAndSystemLabels) return true
+
+        val coreLabel = passiveMediaSuffix.replace(
+            passiveMediaPrefix.replace(normalizedLabel, "").trim(),
+            "",
+        ).trim()
+        if (coreLabel in emptyMediaAndSystemLabels) return true
+        if (standaloneFileName.matches(coreLabel)) return true
+
+        if (reactionNotice.matches(withoutIcon)) return true
+
+        return false
+    }
+}
+
 /** Matches a notification sender to the contact lists, after normalisation. */
 object ContactMatcher {
     private val bidi = Regex("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\ufeff]")
