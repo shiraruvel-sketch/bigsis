@@ -1,0 +1,7 @@
+{
+  "appId": "com.bigsis.app",
+  "appName": "האחות הגדולה",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": true }
+}
