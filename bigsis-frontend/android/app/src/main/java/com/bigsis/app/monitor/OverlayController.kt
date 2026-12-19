@@ -15,6 +15,7 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.provider.Settings
 import android.text.TextUtils
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -26,7 +27,6 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -45,6 +45,7 @@ import kotlin.math.hypot
  */
 @SuppressLint("StaticFieldLeak") // holds only the application context
 object OverlayController {
+    private const val TAG = "BigSisOverlay"
     private const val LABEL_MS = 4_500L
     private const val SHRINK_MS = 60_000L
 
@@ -169,9 +170,13 @@ object OverlayController {
         arrangeLabel()
         createTarget() // added first, so the bubble window is drawn above it
         try {
-            wm?.addView(root, params)
+            val manager = wm ?: throw IllegalStateException("WindowManager unavailable")
+            manager.addView(root, params)
         } catch (e: Exception) {
+            Log.w(TAG, "addView failed for bubble: ${e.javaClass.simpleName}: ${e.message}")
             bubble = null
+            removeTarget()
+            alert?.let { Notifications.showRiskFallback(ctx, it) }
         }
     }
 
@@ -354,7 +359,6 @@ object OverlayController {
             return
         }
         c.animate().scaleX(0f).scaleY(0f).alpha(0f).setDuration(180).withEndAction {
-            appCtx?.let { Toast.makeText(it, "הבועה הוסתרה", Toast.LENGTH_SHORT).show() }
             dismiss()
         }.start()
     }

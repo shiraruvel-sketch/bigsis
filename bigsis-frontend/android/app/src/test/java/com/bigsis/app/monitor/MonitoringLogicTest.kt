@@ -1,5 +1,6 @@
 package com.bigsis.app.monitor
 
+import android.view.accessibility.AccessibilityEvent
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -217,7 +218,9 @@ class MonitoringLogicTest {
         val shouldKeep = listOf(
             "היי מה קורה",
             "אל תספרי לאף אחד, זה הסוד שלנו",
+            "את ממש בוגרת לגילך",
             "שלחי לי תמונה",
+            "שלחי לי תמונה שלך",
             "תשלחי הודעה קולית",
             "בואי לשיחת וידאו",
             "תמחקי את ההודעה הזאת",
@@ -231,5 +234,81 @@ class MonitoringLogicTest {
         for (sample in shouldKeep) {
             assertFalse("Expected to keep: $sample", MessageFilter.shouldSkip(sample))
         }
+    }
+
+    @Test
+    fun chatBaselineTrackerKeepsPerChatStateAcrossTransientMisses() {
+        val tracker = ChatBaselineTracker()
+
+        // First scan in chat A stores baseline without sending old message.
+        assertNull(tracker.onMessageObserved("dana", "היי"))
+        // Same message on next scan is ignored.
+        assertNull(tracker.onMessageObserved("dana", "היי"))
+        // Transient missing text in an already-tracked chat does not reset baseline.
+        assertNull(tracker.onMessageObserved("dana", null))
+        assertNull(tracker.onMessageObserved("dana", "היי"))
+        // New incoming message is emitted.
+        assertEquals("את ממש בוגרת לגילך", tracker.onMessageObserved("dana", "את ממש בוגרת לגילך"))
+        // Rescan of the same new message is ignored.
+        assertNull(tracker.onMessageObserved("dana", "את ממש בוגרת לגילך"))
+
+        // Switching to chat B (initially no incoming messages) tracks B independently without wiping A.
+        assertNull(tracker.onMessageObserved("omer", null))
+        assertEquals("שלחי לי תמונה שלך", tracker.onMessageObserved("omer", "שלחי לי תמונה שלך"))
+        // Returning to chat A still remembers its last message.
+        assertNull(tracker.onMessageObserved("dana", "את ממש בוגרת לגילך"))
+        assertEquals("בואי נעבור לטלגרם", tracker.onMessageObserved("dana", "בואי נעבור לטלגרם"))
+    }
+
+    @Test
+    fun scrolledAwayFromBottomOnlyTriggersForMessageListScrolls() {
+        assertTrue(
+            isScrolledAwayFromBottom(
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                className = "android.widget.ListView",
+                itemCount = 20,
+                toIndex = 10,
+            ),
+        )
+        assertFalse(
+            isScrolledAwayFromBottom(
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                className = "android.widget.ListView",
+                itemCount = 20,
+                toIndex = 19,
+            ),
+        )
+        assertFalse(
+            isScrolledAwayFromBottom(
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                className = "android.widget.ListView",
+                itemCount = 2,
+                toIndex = 0,
+            ),
+        )
+        assertFalse(
+            isScrolledAwayFromBottom(
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                className = "android.widget.EditText",
+                itemCount = 10,
+                toIndex = 0,
+            ),
+        )
+        assertFalse(
+            isScrolledAwayFromBottom(
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                className = "android.widget.HorizontalScrollView",
+                itemCount = 10,
+                toIndex = 0,
+            ),
+        )
+        assertFalse(
+            isScrolledAwayFromBottom(
+                eventType = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
+                className = "android.widget.ListView",
+                itemCount = 20,
+                toIndex = 0,
+            ),
+        )
     }
 }

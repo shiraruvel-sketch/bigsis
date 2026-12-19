@@ -5,15 +5,59 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.bigsis.app.BigSisPlugin
+
+/**
+ * Tracks the last observed incoming message per chat so transient `findSenderName() == null`
+ * glitches never reset a chat's baseline and swallow the next incoming message.
+ */
+internal class ChatBaselineTracker(private val maxChats: Int = 50) {
+    private val lastSeen = LinkedHashMap<String, String>()
+
+    fun onMessageObserved(chatKey: String, lastIncoming: String?): String? {
+        if (chatKey !in lastSeen) {
+            put(chatKey, lastIncoming.orEmpty())
+            return null
+        }
+        if (lastIncoming.isNullOrEmpty() || lastIncoming == lastSeen[chatKey]) {
+            return null
+        }
+        put(chatKey, lastIncoming)
+        return lastIncoming
+    }
+
+    fun clear() {
+        lastSeen.clear()
+    }
+
+    private fun put(chatKey: String, value: String) {
+        lastSeen.remove(chatKey)
+        lastSeen[chatKey] = value
+        while (lastSeen.size > maxChats) {
+            val oldest = lastSeen.entries.firstOrNull()?.key ?: break
+            lastSeen.remove(oldest)
+        }
+    }
+}
+
+internal fun isScrolledAwayFromBottom(
+    eventType: Int,
+    className: String?,
+    itemCount: Int,
+    toIndex: Int,
+): Boolean {
+    if (eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED) return false
+    val cls = className.orEmpty()
+    if (cls.contains("HorizontalScrollView") || cls.contains("EditText")) return false
+    return itemCount >= 3 && toIndex >= 0 && toIndex < itemCount - 2
+}
 
 class BigSisAccessibilityService : AccessibilityService() {
 
     private val main = Handler(Looper.getMainLooper())
 
-    private var activeChatKey: String? = null
-    private var lastSeenInChat: String? = null
-    private var pendingPkg: String = "com.whatsapp"
+    private val chatTracker = ChatBaselineTracker()
     private var scrolledAwayFromBottom: Boolean = false
 
     private val scanRunnable = Runnable { scanActiveWindow() }
@@ -23,15 +67,42 @@ class BigSisAccessibilityService : AccessibilityService() {
         val state = BigSisStore.state(this)
         if (!state.synced || !state.protectionOn) return
 
-        val root = rootInActiveWindow ?: return
+        val (root, rootPkg) = findWhatsAppRoot() ?: return
         try {
-            val rootPkg = root.packageName?.toString() ?: pendingPkg
-            if (ChatPlatform.fromPackage(rootPkg) != ChatPlatform.WHATSAPP) return
             processWhatsAppWindow(root, rootPkg, state)
         } finally {
-            @Suppress("DEPRECATION")
-            runCatching { root.recycle() }
+            recycleQuietly(root)
         }
+    }
+
+    private fun findWhatsAppRoot(): Pair<AccessibilityNodeInfo, String>? {
+        val active = rootInActiveWindow
+        if (active != null) {
+            val activePkg = active.packageName?.toString().orEmpty()
+            if (ChatPlatform.fromPackage(activePkg) == ChatPlatform.WHATSAPP) {
+                return active to activePkg
+            }
+            recycleQuietly(active)
+        }
+
+        val allWindows = runCatching { windows }.getOrNull() ?: return null
+        val ordered = allWindows.sortedByDescending { if (it.isActive) 1 else 0 }
+        for (window in ordered) {
+            if (window.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = runCatching { window.root }.getOrNull() ?: continue
+            val pkg = root.packageName?.toString().orEmpty()
+            if (ChatPlatform.fromPackage(pkg) == ChatPlatform.WHATSAPP) {
+                return root to pkg
+            }
+            recycleQuietly(root)
+        }
+        return null
+    }
+
+    private fun recycleQuietly(node: AccessibilityNodeInfo?) {
+        if (node == null) return
+        @Suppress("DEPRECATION")
+        runCatching { node.recycle() }
     }
 
     override fun onServiceConnected() {
@@ -48,14 +119,15 @@ class BigSisAccessibilityService : AccessibilityService() {
         val pkg = ev.packageName?.toString() ?: return
         if (ChatPlatform.fromPackage(pkg) != ChatPlatform.WHATSAPP) return
 
-        pendingPkg = pkg
-
-        if (ev.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
-            val count = ev.itemCount
-            val to = ev.toIndex
-            scrolledAwayFromBottom = count > 0 && to >= 0 && to < count - 2
+        scrolledAwayFromBottom = if (ev.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) {
+            isScrolledAwayFromBottom(
+                eventType = ev.eventType,
+                className = ev.className?.toString(),
+                itemCount = ev.itemCount,
+                toIndex = ev.toIndex,
+            )
         } else {
-            scrolledAwayFromBottom = false
+            false
         }
 
         main.removeCallbacks(scanRunnable)
@@ -68,14 +140,13 @@ class BigSisAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         main.removeCallbacks(scanRunnable)
+        chatTracker.clear()
         super.onDestroy()
     }
 
     private fun processWhatsAppWindow(root: AccessibilityNodeInfo, pkg: String, state: BigSisStore.State) {
         val sender = findSenderName(root, pkg)
         if (sender.isNullOrEmpty()) {
-            activeChatKey = null
-            lastSeenInChat = null
             return
         }
 
@@ -84,26 +155,19 @@ class BigSisAccessibilityService : AccessibilityService() {
         val lastIncoming = findLastIncomingMessage(root, pkg)
         val chatKey = ContactMatcher.normalize(sender).ifEmpty { sender }
 
-        if (chatKey != activeChatKey) {
-            activeChatKey = chatKey
-            lastSeenInChat = lastIncoming
-            return
-        }
-
-        if (lastIncoming.isNullOrEmpty() || lastIncoming == lastSeenInChat) return
-        lastSeenInChat = lastIncoming
-        if (MessageFilter.shouldSkip(lastIncoming)) return
+        val newIncoming = chatTracker.onMessageObserved(chatKey, lastIncoming) ?: return
+        if (MessageFilter.shouldSkip(newIncoming)) return
 
         val contact = resolveContact(state, sender, ChatPlatform.WHATSAPP) ?: return
 
         val now = System.currentTimeMillis()
-        val incoming = IncomingMessage(sender, lastIncoming, now, isGroup = false)
+        val incoming = IncomingMessage(sender, newIncoming, now, isGroup = false)
         if (!ConversationBuffer.isNew(contact.id, ChatPlatform.WHATSAPP, incoming)) return
 
         val recent = ConversationBuffer.recentTexts(contact.id, 3)
-        ConversationBuffer.add(contact.id, CapturedMessage(sender, lastIncoming, now, ChatPlatform.WHATSAPP))
+        ConversationBuffer.add(contact.id, CapturedMessage(sender, newIncoming, now, ChatPlatform.WHATSAPP))
 
-        Analyzer.analyze(state.apiUrl, contact.name, lastIncoming, recent) { result ->
+        Analyzer.analyze(state.apiUrl, contact.name, newIncoming, recent) { result ->
             if (result.isRisky) {
                 AlertCenter.onRisk(
                     applicationContext,
@@ -112,7 +176,7 @@ class BigSisAccessibilityService : AccessibilityService() {
                         contactName = contact.name,
                         platform = ChatPlatform.WHATSAPP,
                         result = result,
-                        quote = lastIncoming,
+                        quote = newIncoming,
                         onTrial = contact.status == "trial",
                     ),
                 )
@@ -149,6 +213,7 @@ class BigSisAccessibilityService : AccessibilityService() {
 
         for (i in textNodes.indices.reversed()) {
             val node = textNodes[i]
+            if (isInsideQuotedMessage(node, root)) continue
             val text = node.text?.toString()?.trim().orEmpty()
             if (text.isEmpty()) continue
             if (!isOutgoingBubble(node, pkg)) return text
@@ -157,21 +222,64 @@ class BigSisAccessibilityService : AccessibilityService() {
     }
 
     private fun isOutgoingBubble(textNode: AccessibilityNodeInfo, pkg: String): Boolean {
-        var container: AccessibilityNodeInfo? = textNode.parent
+        var current: AccessibilityNodeInfo? = textNode
         var depth = 0
-        while (container != null && depth < 4) {
-            val cls = container.className?.toString().orEmpty()
-            if (container.isScrollable || cls.contains("ListView") || cls.contains("RecyclerView")) {
+        while (current != null && depth < 4) {
+            val parent = current.parent ?: break
+            if (isListContainer(parent)) {
+                if (current !== textNode && hasDirectBubbleStatus(current, pkg)) {
+                    return true
+                }
                 break
             }
-            val siblingTexts = container.findAccessibilityNodeInfosByViewId("$pkg:id/message_text")
-            if (siblingTexts != null && siblingTexts.size > 1) {
+            if (containsMultipleMessages(parent, pkg)) {
                 break
             }
-            val statusViews = container.findAccessibilityNodeInfosByViewId("$pkg:id/status")
-            if (!statusViews.isNullOrEmpty()) return true
-            container = container.parent
+            if (hasDirectBubbleStatus(parent, pkg)) {
+                return true
+            }
+            if (parent.collectionItemInfo != null) {
+                break
+            }
+            current = parent
             depth++
+        }
+        return false
+    }
+
+    private fun isListContainer(node: AccessibilityNodeInfo): Boolean {
+        if (node.isScrollable || node.collectionInfo != null) return true
+        val cls = node.className?.toString().orEmpty()
+        return cls.contains("ListView") || cls.contains("RecyclerView")
+    }
+
+    private fun containsMultipleMessages(container: AccessibilityNodeInfo, pkg: String): Boolean {
+        val texts = container.findAccessibilityNodeInfosByViewId("$pkg:id/message_text")
+        if (texts != null && texts.count { !isInsideQuotedMessage(it, container) } > 1) return true
+        val dates = container.findAccessibilityNodeInfosByViewId("$pkg:id/date")
+        if (dates != null && dates.count { !isInsideQuotedMessage(it, container) } > 1) return true
+        val dateWrappers = container.findAccessibilityNodeInfosByViewId("$pkg:id/date_wrapper")
+        if (dateWrappers != null && dateWrappers.count { !isInsideQuotedMessage(it, container) } > 1) return true
+        return false
+    }
+
+    private fun hasDirectBubbleStatus(container: AccessibilityNodeInfo, pkg: String): Boolean {
+        val statusViews = container.findAccessibilityNodeInfosByViewId("$pkg:id/status")
+        if (statusViews.isNullOrEmpty()) return false
+        return statusViews.any { !isInsideQuotedMessage(it, container) }
+    }
+
+    private fun isInsideQuotedMessage(
+        node: AccessibilityNodeInfo,
+        stopAt: AccessibilityNodeInfo? = null,
+    ): Boolean {
+        var cur: AccessibilityNodeInfo? = node
+        var steps = 0
+        while (cur != null && cur != stopAt && steps < 8) {
+            val id = cur.viewIdResourceName?.lowercase().orEmpty()
+            if (id.contains("quoted")) return true
+            cur = cur.parent
+            steps++
         }
         return false
     }

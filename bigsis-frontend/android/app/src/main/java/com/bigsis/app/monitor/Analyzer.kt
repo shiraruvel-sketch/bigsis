@@ -59,7 +59,7 @@ data class AnalysisResult(
  */
 object Analyzer {
     private const val TAG = "BigSisAnalyzer"
-    const val LIVE_TIMEOUT_MS = 8_000
+    const val LIVE_TIMEOUT_MS = 20_000
     const val COLD_START_TIMEOUT_MS = 45_000
 
     private val executor = Executors.newSingleThreadExecutor()
@@ -80,7 +80,10 @@ object Analyzer {
             val raw = post("$apiUrl/analyze", body, LIVE_TIMEOUT_MS)
                 ?: post("$apiUrl/analyze", body, COLD_START_TIMEOUT_MS)
                 ?: return@execute // fail-open: silently skip
-            val result = runCatching { AnalysisResult.fromJson(JSONObject(raw)) }.getOrNull() ?: return@execute
+            val result = runCatching { AnalysisResult.fromJson(JSONObject(raw)) }
+                .onFailure { Log.w(TAG, "json parse failed: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: return@execute
+            Log.d(TAG, "parsed result: isRisky=${result.isRisky}, riskLevel=${result.riskLevel}")
             onResult(result)
         }
     }
@@ -108,8 +111,13 @@ object Analyzer {
                 setRequestProperty("Accept", "application/json")
             }
             prepare(conn)
-            if (conn.responseCode !in 200..299) null
-            else conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                Log.w(TAG, "request returned HTTP $code")
+                null
+            } else {
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
         } catch (e: Exception) {
             // Zero-PII logging: never log message content.
             Log.w(TAG, "request failed: ${e.javaClass.simpleName}")

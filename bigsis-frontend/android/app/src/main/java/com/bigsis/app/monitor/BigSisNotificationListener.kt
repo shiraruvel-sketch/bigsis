@@ -8,6 +8,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.bigsis.app.BigSisPlugin
 import org.json.JSONArray
@@ -148,7 +149,8 @@ object AlertCenter {
         )
         if (alert.quote.isNotEmpty()) IncidentQuotes.add(IncidentQuotes.Quote(alert.contactId, alert.at, alert.quote))
         main.post {
-            BigSisPlugin.notifyRiskEventsAvailable()
+            runCatching { BigSisPlugin.notifyRiskEventsAvailable() }
+                .onFailure { Log.w("BigSisAlertCenter", "notifyRiskEventsAvailable failed: ${it.javaClass.simpleName}") }
             show(ctx, alert)
         }
     }
