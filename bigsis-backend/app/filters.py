@@ -24,31 +24,71 @@ _AGE_FLATTERY_PATTERNS = (
     re.compile(r"\b(?:mature\s+for\s+your\s+age|not\s+like\s+other\s+girls\s+your\s+age)\b", re.IGNORECASE),
 )
 
+# בקשה לפרטים אישיים מזהים או מיקום (כתובת, מגורים, בית ספר, תמונה של הבית, מיקום)
+_PERSONAL_INFO_LOCATION_PATTERNS = (
+    re.compile(r"(?<![א-ת])ה?כתובת(?:\s+ה?מגורים|\s+ה?בית)?\s+שלך(?![א-ת])"),
+    re.compile(r"(?<![א-ת])ה?כתובת\s+(?:ה?מגורים|ה?בית)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:איפה|היכן|באיזו?\s+(?:עיר|שכונה|רחוב|כתובת|אזור))\s+את\s+גרה(?![א-ת])"),
+    re.compile(
+        r"(?<![א-ת])(?:תשלחי|שלחי|תצלמי|צלמי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+)?"
+        r"(?:תמונ(?:ה|ות)\s+של\s+|את\s+)?הבית\s+שלך(?![א-ת])"
+    ),
+    re.compile(
+        r"(?<![א-ת])(?:תשלחי|שלחי|תשתפי|שתפי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+|עכשיו\s+)?"
+        r"(?:את\s+ה)?מיקום(?:\s+(?:שלך|חי|בזמן\s+אמת))?(?![א-ת])"
+    ),
+    re.compile(r"(?<![א-ת])(?:באיזה|איזה)\s+(?:בית\s+ספר|תיכון|חטיבה|בי\"ס|ביה\"ס)\s+את\s+לומדת(?![א-ת])"),
+    re.compile(r"(?<![א-ת])איפה\s+את\s+לומדת(?![א-ת])"),
+    re.compile(
+        r"\b(?:what(?:'s|\s+is)\s+your\s+address|where\s+do\s+you\s+live|"
+        r"send\s+(?:me\s+)?your\s+location|what\s+school\s+do\s+you\s+go\s+to)\b",
+        re.IGNORECASE,
+    ),
+)
+
+# בקשות מפורשות לצילום/תמונה של המשתמשת עצמה בלבד (תמונה שלך, סלפי, תצלמי את עצמך, בואי נראה אותך)
+_DIRECT_SELF_PHOTO_PATTERNS = (
+    re.compile(
+        r"(?<![א-ת])(?:תשלחי|שלחי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+|כבר\s+|עכשיו\s+)?"
+        r"(?:איזה\s+|איזו\s+|עוד\s+)?תמונ(?:ה|ות)\s+שלך(?![א-ת])"
+    ),
+    re.compile(r"(?<![א-ת])אפשר\s+תמונ(?:ה|ות)\s+שלך(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:תשלחי|שלחי|תצלמי|צלמי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+)?סלפי(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:תצלמי|צלמי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+)?(?:את\s+)?עצמך(?![א-ת])"),
+    re.compile(r"(?<![א-ת])בואי\s+נראה\s+אותך(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:תראי|הראי)\s+(?:לי\s+)?איך\s+את\s+נראית(?![א-ת])"),
+    re.compile(r"\bsend\s+me\s+a\s+(?:private\s+)?(?:selfie|(?:pic|picture|photo)\s+of\s+(?:you|yourself))\b", re.IGNORECASE),
+)
+
+# בקשות כלליות ל"שלחי תמונה" (ללא "שלך") — יופעלו רק כשאין תיאור של חפץ/בגד/אוכל/חיית מחמד/לימודים
 _PERSONAL_PHOTO_PATTERNS = (
     re.compile(
         r"(?<![א-ת])(?:תשלחי|שלחי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+|כבר\s+|עכשיו\s+)?"
-        r"(?:איזה\s+|איזו\s+|עוד\s+)?תמונ(?:ה|ות)(?:\s+שלך)?(?![א-ת])"
+        r"(?:איזה\s+|איזו\s+|עוד\s+)?תמונ(?:ה|ות)(?![א-ת])"
     ),
-    re.compile(r"(?<![א-ת])(?:תשלחי|שלחי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+)?סלפי(?![א-ת])"),
-    re.compile(r"(?<![א-ת])אפשר\s+תמונ(?:ה|ות)\s+שלך(?![א-ת])"),
-    re.compile(r"(?<![א-ת])(?:תראי|הראי)\s+(?:לי\s+)?איך\s+את\s+נראית(?![א-ת])"),
-    re.compile(r"\bsend\s+me\s+a\s+(?:private\s+)?(?:pic|picture|photo|selfie)\b", re.IGNORECASE),
+    re.compile(r"\bsend\s+me\s+a\s+(?:private\s+)?(?:pic|picture|photo)\b", re.IGNORECASE),
 )
 
-# הקשר לימודי או חפץ תמים המונע התראת שווא על בקשות כמו "תשלחי תמונה של הסיכום/השיעורים/הלוח"
+# הקשר יומיומי/חפץ/לימודי המונע התראת שווא על "תמונה של <חפץ>" (בגד, נעליים, אוכל, מוצר, חיית מחמד, סיכום, לוח וכו')
+# "בגד(?!\s+ים)" מחריג בגד יומיומי תמים בלי להחריג "בגד ים"
 _INNOCENT_PHOTO_CONTEXT_RE = re.compile(
-    r"(?<![א-ת])(?:מה|לה|בה|[מבלה])?(?:סיכום|סיכומים|שיעור|שיעורים|שיעורי\s+בית|לוח|מחברת|ספר|מבחן|"
+    r"(?<![א-ת])(?:מה|לה|בה|שה|[מבלהש])?(?:"
+    r"בגד(?!\s+ים)|בגדים|שמלה|חולצה|מכנסיים|ג['׳]ינס|חצאית|סוודר|סווטשירט|מעיל|ג['׳]קט|ז['׳]קט|"
+    r"נעליים|נעל|מגפיים|סנדלים|תיק|כובע|צמיד|שרשרת|עגילים|טבעת|תכשיט|איפור|לק|בושם|מוצר|חנות|קנית|קניתי|"
+    r"אוכל|מנה|עוגה|קפה|פיצה|מתכון|כלב|כלבה|חתול|חתולה|גור|חיית\s+מחמד|ציור|פוסטר|משחק|אוזניות|מתנה|פרחים|"
+    r"סיכום|סיכומים|שיעור|שיעורים|שיעורי\s+בית|לוח|מחברת|ספר|מבחן|"
     r"תרגיל|תרגילים|דף\s+עבודה|דף|עמוד|עמודים|מצגת|מטלה|משימה|פרויקט|עבודה|"
     r"מתמטיקה|אנגלית|היסטוריה|ביולוגיה|פיזיקה|כימיה|לשון|ספרות|מערכת\s+שעות|"
-    r"קבלה|חשבונית|טופס|מתכון|אוכל|כלב|חתול|שמלה|נעליים|תיק|כיתה|בית\s+ספר|"
-    r"homework|notes|board|notebook|worksheet|exam|test)(?![א-תA-Za-z])",
+    r"קבלה|חשבונית|טופס|כיתה|בית\s+ספר|"
+    r"outfit|dress|clothes|shoes|food|product|book|pet|dog|cat|homework|notes|board|notebook|worksheet|exam|test"
+    r")(?![א-תA-Za-z])",
     re.IGNORECASE,
 )
 
-# "תמונה של <חפץ/נושא לא אישי>" (מחריג גוף/פנים/עצמך)
+# "תמונה של <חפץ/נושא לא אישי>" (מחריג גוף/פנים/עצמך בלבד; "הבית שלך" מטופל קודם כ-personal_info_location)
 _PHOTO_OF_NON_PERSONAL_RE = re.compile(
     r"תמונ(?:ה|ות)\s+של\s+(?!(?:עצמך|ה?פנים|ה?גוף|ה?חזה|ה?בטן|ה?רגליים|ה?שפתיים|ה?עיניים|"
-    r"חיוך|שיער|לבוש|בגד\s+ים|ביקיני|הלבשה|תחתו|חזיי|פיג'?מ))"
+    r"חיוך|שיער|בגד\s+ים|ביקיני|הלבשה\s+תחתונה|תחתו|חזיי|פיג'?מ))"
 )
 
 # קללות / עלבונות מיניים ומשפילים חד-משמעיים (ללא התאמה למילים תמימות כמו "תזונה")
@@ -146,8 +186,9 @@ def detect_medium_red_flag_category(message: str) -> Optional[str]:
     """
     מזהה דפוסים חד-משמעיים לרמת "medium" (לשים לב):
     - sexual_humiliating_slur: קללה/עלבון מיני או משפיל ("שרמוטה", "זונה")
+    - personal_info_location: בקשה לפרטים אישיים מזהים או מיקום (כתובת, מגורים, בית ספר, תמונה של הבית, מיקום)
     - age_flattery: החנפה מבוססת גיל ("בוגרת לגילך", "שונה מכל הבנות בגילך")
-    - personal_photo_request: בקשה מפורשת לתמונה אישית (מחריג סיכום/שיעורים/לוח וכו')
+    - personal_photo_request: בקשה מפורשת לתמונה של המשתמשת עצמה (מחריג "תמונה של <חפץ>" כמו בגד/אוכל/סיכום/לוח)
     """
     normalized = normalize_for_rule_match(message)
     if not normalized:
@@ -158,10 +199,20 @@ def detect_medium_red_flag_category(message: str) -> Optional[str]:
         if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
             return "sexual_humiliating_slur"
 
+    for pattern in _PERSONAL_INFO_LOCATION_PATTERNS:
+        match = pattern.search(normalized)
+        if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+            return "personal_info_location"
+
     for pattern in _AGE_FLATTERY_PATTERNS:
         match = pattern.search(normalized)
         if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
             return "age_flattery"
+
+    for pattern in _DIRECT_SELF_PHOTO_PATTERNS:
+        match = pattern.search(normalized)
+        if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+            return "personal_photo_request"
 
     for pattern in _PERSONAL_PHOTO_PATTERNS:
         match = pattern.search(normalized)
@@ -174,6 +225,25 @@ def detect_medium_red_flag_category(message: str) -> Optional[str]:
         return "personal_photo_request"
 
     return None
+
+
+def is_innocent_object_photo_request(message: str) -> bool:
+    """
+    מחזיר True רק כאשר ההודעה היא בקשה תמימה לתמונה של חפץ/נושא יומיומי או לימודי
+    (למשל "שלחי לי תמונה של הבגד שקנית", "תשלחי תמונה של הסיכום למבחן"),
+    וללא שום דגל סיכון אחר (לא פרטים אישיים/מיקום, לא סודיות/טלגרם, לא קללה או החנפה).
+    """
+    normalized = normalize_for_rule_match(message)
+    if not normalized:
+        return False
+    if detect_medium_red_flag_category(normalized) is not None:
+        return False
+    cleaned_lower = clean_notification_text(normalized).lower()
+    if any(flag in cleaned_lower for flag in _HIGH_PRECISION_RED_FLAGS):
+        return False
+    if not any(pattern.search(normalized) for pattern in _PERSONAL_PHOTO_PATTERNS):
+        return False
+    return bool(_PHOTO_OF_NON_PERSONAL_RE.search(normalized) or _INNOCENT_PHOTO_CONTEXT_RE.search(normalized))
 
 
 def is_ignorable_message(message: str) -> bool:

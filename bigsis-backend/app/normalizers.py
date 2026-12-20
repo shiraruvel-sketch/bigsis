@@ -9,7 +9,11 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from app.config import DEFAULT_REPORT_STEPS, DEFAULT_SAFE_REPLIES
-from app.filters import detect_medium_red_flag_category, normalize_for_rule_match
+from app.filters import (
+    detect_medium_red_flag_category,
+    is_innocent_object_photo_request,
+    normalize_for_rule_match,
+)
 from app.schemas import (
     AnalyzeResponse,
     ReportAIOutput,
@@ -149,6 +153,20 @@ _MEDIUM_TEMPLATES: Dict[str, dict] = {
             "מעדיפה להמשיך לדבר בלי לשלוח תמונות",
         ],
     },
+    "personal_info_location": {
+        "title": "בקשה לפרטים אישיים או מיקום",
+        "xray_explanation": (
+            "בהודעה הזו יש בקשה לשתף פרטים אישיים מזהים כמו כתובת מגורים, מיקום, בית ספר או צילום של הבית שלך. "
+            "זה לא אומר בהכרח שיש כאן כוונה רעה, אבל פרטים כאלה מאפשרים לזהות איפה את נמצאת וכדאי לשמור אותם פרטיים. "
+            "הבחירה והקצב תמיד בידיים שלך, ומותר לך לגמרי לא לשתף מידע מזהה בצ'אט ולהעביר את השיחה לנושא אחר."
+        ),
+        "detected_patterns": ["בקשה לפרטים אישיים מזהים או מיקום"],
+        "suggested_replies": [
+            "אני לא משתפת כתובת או מיקום בצ'אט",
+            "מעדיפה לשמור על הפרטים האישיים שלי פרטיים",
+            "לא נוח לי לשתף איפה אני גרה או לומדת",
+        ],
+    },
     "sexual_humiliating_slur": {
         "title": "שפה פוגענית ומשפילה",
         "xray_explanation": (
@@ -272,12 +290,29 @@ def _dedupe_clean_list(items: List[str]) -> List[str]:
     return cleaned
 
 
+_NON_PHOTO_RISK_PATTERN_RE = re.compile(
+    r"(?:סוד|בידוד|טלגרם|פלטפורמ|מיקום|כתובת|פרטים|מגורים|בית\s+ספר|החמא|הרעפ|"
+    r"עלבון|קללה|פוגענ|איום|מפגש|סחיט|אינטימ|עירום|לחץ|סתיר|חודרנ)"
+)
+
+
+def _is_photo_only_medium_result(result: AnalyzeResponse) -> bool:
+    """מחזיר True רק אם פלט המודל הוא medium שמבוסס אך ורק על 'בקשה לתמונה' בלי דפוס סיכון אחר."""
+    if not result.is_risky or result.risk_level != "medium":
+        return False
+    patterns = _dedupe_clean_list(result.detected_patterns)
+    if not patterns:
+        return "תמונ" in (result.title or "")
+    return all("תמונ" in p and not _NON_PHOTO_RISK_PATTERN_RE.search(p) for p in patterns)
+
+
 def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> AnalyzeResponse:
     """
     מיישר את פלט המודל מול חוזה ה-API:
     - מריץ שכבת הגנה לאיומים מיניים/פיזיים מפורשים, סחיטה ומפגש חשאי (שדרוג ל-high אם המודל החליש).
     - אם המודל החזיר is_risky=False או risk_level="none" -> מריץ רשת ביטחון ממוקדת ל-medium
       (לעולם לא דורס high ולא מופעל על הודעות תמימות), ואחרת מחזיר תשובה נקייה לחלוטין.
+    - מונע התראת שווא מסוג "בקשה לתמונה אישית" (medium בלבד) על בקשות לתמונה של חפץ יומיומי/לימודי.
     - אם זוהה סיכון -> מבטיח כותרת והסבר, עד 3 דפוסים, ובדיוק 3 תגובות מתאימות לרמת הסיכון.
     """
     severe_category = _detect_severe_threat_category(original_message)
@@ -288,6 +323,9 @@ def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> A
         medium_category = detect_medium_red_flag_category(original_message)
         if medium_category:
             return _build_medium_override_response(medium_category)
+        return build_safe_response()
+
+    if _is_photo_only_medium_result(result) and is_innocent_object_photo_request(original_message):
         return build_safe_response()
 
     title = (result.title or "").strip() or "שווה לשים לב"
