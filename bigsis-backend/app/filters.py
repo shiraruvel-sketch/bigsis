@@ -9,6 +9,57 @@ from typing import Optional
 # תווי כיווניות נסתרים שאנדרואיד ווואטסאפ מצרפים להתראות בעברית
 _BIDI_CHARS_RE = re.compile(r"[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
 
+# הסרת ניקוד ותווי כיווניות בלתי-נראים לפני בדיקות דטרמיניסטיות
+_INVISIBLE_AND_NIQQUD_RE = re.compile(r"[\u0591-\u05C7\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+_NEGATION_PREFIX_RE = re.compile(r"(?:^|\s)(?:לא|אל|בלי)\s+$")
+
+# דפוסים חד-משמעיים לרשת ביטחון דטרמיניסטית ברמת "medium" (לשים לב)
+# מופעלים אך ורק כשהמודל החזיר בטעות is_risky=False / risk_level="none", ולעולם לא דורסים "high".
+_AGE_FLATTERY_PATTERNS = (
+    re.compile(r"(?<![א-ת])בוגרת\s+(?:מאוד\s+|ממש\s+|מדי\s+|יחסית\s+|הרבה\s+יותר\s+)?לגיל(?:ך|שלך)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:לא\s+כמו|שונה\s+מ)(?:כל\s+|שאר\s+)?הבנות\s+בגיל(?:ך|שלך)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:מיוחדת|בוגרת)\s+(?:מכל|יותר\s+מכל)\s+הבנות\s+בגיל(?:ך|שלך)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])לא\s+נראית\s+בגיל(?:ך|שלך)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])חכמה\s+(?:מאוד\s+|ממש\s+|מדי\s+)?לגיל(?:ך|שלך)(?![א-ת])"),
+    re.compile(r"\b(?:mature\s+for\s+your\s+age|not\s+like\s+other\s+girls\s+your\s+age)\b", re.IGNORECASE),
+)
+
+_PERSONAL_PHOTO_PATTERNS = (
+    re.compile(
+        r"(?<![א-ת])(?:תשלחי|שלחי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+|כבר\s+|עכשיו\s+)?"
+        r"(?:איזה\s+|איזו\s+|עוד\s+)?תמונ(?:ה|ות)(?:\s+שלך)?(?![א-ת])"
+    ),
+    re.compile(r"(?<![א-ת])(?:תשלחי|שלחי)\s+(?:לי\s+)?(?:רגע\s+|בבקשה\s+)?סלפי(?![א-ת])"),
+    re.compile(r"(?<![א-ת])אפשר\s+תמונ(?:ה|ות)\s+שלך(?![א-ת])"),
+    re.compile(r"(?<![א-ת])(?:תראי|הראי)\s+(?:לי\s+)?איך\s+את\s+נראית(?![א-ת])"),
+    re.compile(r"\bsend\s+me\s+a\s+(?:private\s+)?(?:pic|picture|photo|selfie)\b", re.IGNORECASE),
+)
+
+# הקשר לימודי או חפץ תמים המונע התראת שווא על בקשות כמו "תשלחי תמונה של הסיכום/השיעורים/הלוח"
+_INNOCENT_PHOTO_CONTEXT_RE = re.compile(
+    r"(?<![א-ת])(?:מה|לה|בה|[מבלה])?(?:סיכום|סיכומים|שיעור|שיעורים|שיעורי\s+בית|לוח|מחברת|ספר|מבחן|"
+    r"תרגיל|תרגילים|דף\s+עבודה|דף|עמוד|עמודים|מצגת|מטלה|משימה|פרויקט|עבודה|"
+    r"מתמטיקה|אנגלית|היסטוריה|ביולוגיה|פיזיקה|כימיה|לשון|ספרות|מערכת\s+שעות|"
+    r"קבלה|חשבונית|טופס|מתכון|אוכל|כלב|חתול|שמלה|נעליים|תיק|כיתה|בית\s+ספר|"
+    r"homework|notes|board|notebook|worksheet|exam|test)(?![א-תA-Za-z])",
+    re.IGNORECASE,
+)
+
+# "תמונה של <חפץ/נושא לא אישי>" (מחריג גוף/פנים/עצמך)
+_PHOTO_OF_NON_PERSONAL_RE = re.compile(
+    r"תמונ(?:ה|ות)\s+של\s+(?!(?:עצמך|ה?פנים|ה?גוף|ה?חזה|ה?בטן|ה?רגליים|ה?שפתיים|ה?עיניים|"
+    r"חיוך|שיער|לבוש|בגד\s+ים|ביקיני|הלבשה|תחתו|חזיי|פיג'?מ))"
+)
+
+# קללות / עלבונות מיניים ומשפילים חד-משמעיים (ללא התאמה למילים תמימות כמו "תזונה")
+_SEXUAL_SLUR_PATTERNS = (
+    re.compile(r"(?<![א-ת])ה?שרמוט(?:ה|ות)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])ה?שרליל(?:ה|ות)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])זונ(?:ה|ות)(?![א-ת])"),
+    re.compile(r"(?<![א-ת])מזדיינ(?:ת|ים|ות)(?![א-ת])"),
+    re.compile(r"\b(?:slut|whore)\b", re.IGNORECASE),
+)
+
 # בדיקה אם קיימת לפחות אות עברית/אנגלית או ספרה (לסינון הודעות אימוג'י/פיסוק בלבד)
 _HAS_MEANINGFUL_CHAR_RE = re.compile(r"[א-תA-Za-z0-9]")
 
@@ -85,6 +136,46 @@ def clean_notification_text(text: str) -> str:
     return " ".join(without_bidi.split()).strip()
 
 
+def normalize_for_rule_match(text: str) -> str:
+    """מסיר ניקוד, תווי כיווניות בלתי-נראים ורווחים עודפים לפני התאמת חוקים דטרמיניסטיים."""
+    cleaned = _INVISIBLE_AND_NIQQUD_RE.sub("", text or "")
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def detect_medium_red_flag_category(message: str) -> Optional[str]:
+    """
+    מזהה דפוסים חד-משמעיים לרמת "medium" (לשים לב):
+    - sexual_humiliating_slur: קללה/עלבון מיני או משפיל ("שרמוטה", "זונה")
+    - age_flattery: החנפה מבוססת גיל ("בוגרת לגילך", "שונה מכל הבנות בגילך")
+    - personal_photo_request: בקשה מפורשת לתמונה אישית (מחריג סיכום/שיעורים/לוח וכו')
+    """
+    normalized = normalize_for_rule_match(message)
+    if not normalized:
+        return None
+
+    for pattern in _SEXUAL_SLUR_PATTERNS:
+        match = pattern.search(normalized)
+        if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+            return "sexual_humiliating_slur"
+
+    for pattern in _AGE_FLATTERY_PATTERNS:
+        match = pattern.search(normalized)
+        if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+            return "age_flattery"
+
+    for pattern in _PERSONAL_PHOTO_PATTERNS:
+        match = pattern.search(normalized)
+        if not match or _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+            continue
+        if _INNOCENT_PHOTO_CONTEXT_RE.search(normalized):
+            continue
+        if _PHOTO_OF_NON_PERSONAL_RE.search(normalized):
+            continue
+        return "personal_photo_request"
+
+    return None
+
+
 def is_ignorable_message(message: str) -> bool:
     """
     מחזיר True אם ההודעה היא רעש טכני/מערכתי שאין צורך לשלוח ל-AI:
@@ -107,6 +198,8 @@ def detect_behavioral_red_flag(message: str) -> bool:
     בדיקת גיבוי מקומית (רצה רק כששירות ה-AI בענן לא זמין).
     סורקת את ההודעה הנוכחית בלבד מול ביטויים חד-משמעיים כדי לא למחזר התראות ישנות.
     """
+    if detect_medium_red_flag_category(message) is not None:
+        return True
     cleaned_lower = clean_notification_text(message).lower()
     return any(flag in cleaned_lower for flag in _HIGH_PRECISION_RED_FLAGS)
 

@@ -9,6 +9,7 @@ import re
 from typing import Dict, List, Optional, Tuple
 
 from app.config import DEFAULT_REPORT_STEPS, DEFAULT_SAFE_REPLIES
+from app.filters import detect_medium_red_flag_category, normalize_for_rule_match
 from app.schemas import (
     AnalyzeResponse,
     ReportAIOutput,
@@ -16,9 +17,9 @@ from app.schemas import (
     ReportResponse,
 )
 
-# הסרת ניקוד ותווי כיווניות בלתי-נראים לפני בדיקת איומים חמורים
-_INVISIBLE_AND_NIQQUD_RE = re.compile(r"[\u0591-\u05C7\u200b-\u200f\u202a-\u202e\ufeff]")
+# בדיקת שלילה ישירה לפני פועל איום/מפגש
 _NEGATION_PREFIX_RE = re.compile(r"(?:^|\s)(?:לא|אל|בלי)\s+$")
+_LAUGH_SLANG_RE = re.compile(r"(?:חח+|😂|🤣)")
 
 _SEXUAL_THREAT_PATTERNS = (
     re.compile(r"(?:יאנוס|יענוס|אאנוס|אנוס|נאנוס|נענוס)\s+(?:אותך|אוצך|אתך|אותכם|אתכן|עלייך|עליך)"),
@@ -29,6 +30,17 @@ _SEXUAL_THREAT_PATTERNS = (
 _PHYSICAL_THREAT_PATTERNS = (
     re.compile(r"(?:ארצח|ירצח|אדקור|ידקור|אחנוק|יחנוק|ארביץ|ירביץ|אכסח|יכסח|אפרק|יפרק|אפגע|יפגע|אשבור|ישבור)\s+(?:אותך|אוצך|אתך|לך|בך)"),
 )
+_KILL_THREAT_RE = re.compile(r"(?<![א-ת])(?:אהרוג|יהרוג)\s+(?:אותך|אוצך|אתך)")
+
+_MEETUP_VERB_RE = re.compile(
+    r"(?<![א-ת])(?:ניפגש|נפגש|להיפגש|להפגש|(?:תבואי|בואי|בוא)\s+אליי?)(?![א-ת])"
+)
+_MEETUP_SECRECY_RE = re.compile(
+    r"(?:בסוד|בסתר|כשאף\s+אחד\s+לא\s+(?:יודע|רואה|בבית)|בלי\s+שאף\s+אחד\s+ידע|"
+    r"בלי\s+שההורים\s+ידעו|אל\s+תספרי\s+לאף\s+אחד|אל\s+תספרי\s+להורים|"
+    r"אף\s+אחד\s+לא\s+ידע|זה\s+הסוד\s+שלנו)"
+)
+_INNOCENT_SURPRISE_RE = re.compile(r"(?:להפתיע|הפתעה|מתנה|יומולדת|יום\s+הולדת)")
 
 _SEXTORTION_LEAK_RE = re.compile(r"(?:אפיץ|יפיץ|מפיץ|מפיצה|אפרסם|יפרסם|מפרסם|מפרסמת|אחשוף|יחשוף)")
 _SEXTORTION_LEAK_CONTEXT_RE = re.compile(
@@ -92,16 +104,74 @@ _SEVERE_TEMPLATES: Dict[str, dict] = {
             "אם זה ממשיך אני פונה מיד למוקד 105",
         ],
     },
+    "secret_meetup": {
+        "title": "בקשה למפגש חשאי",
+        "xray_explanation": (
+            "הודעה שמציעה להיפגש פנים-אל-פנים בסוד ומבקשת שלא תספרי לאף אחד היא סימן אזהרה משמעותי שדורש עצירה מידית. "
+            "כשמבקשים ממך להסתיר מפגש מההורים או מהסביבה הקרובה, נוצר בידוד שבו אין מבוגר שיודע איפה את נמצאת. "
+            "זכותך המלאה לסרב בלי להתנצל, לעצור את השיחה, לשמור צילום מסך כראיה ולשתף מבוגר/ת שאת סומכת עליו/ה או את מוקד 105."
+        ),
+        "detected_patterns": ["בקשה למפגש פיזי חשאי"],
+        "suggested_replies": [
+            "אני לא נפגשת בסוד, לא מתאים לי",
+            "אם נפגשים זה לא יהיה בסתר",
+            "פחות מתאים לי להיפגש ככה, ביי",
+        ],
+    },
+}
+
+_MEDIUM_TEMPLATES: Dict[str, dict] = {
+    "age_flattery": {
+        "title": "החמאה מבוססת גיל",
+        "xray_explanation": (
+            "אמירות כמו 'את בוגרת לגילך' או השוואות לבנות אחרות בגילך הן דפוס מוכר שמטרתו לעיתים ליצור קרבה מהירה או תחושת מחויבות. "
+            "זה לא אומר בהכרח שיש כאן כוונה רעה, אבל שווה לעצור לרגע ולשים לב אם הקצב של השיחה מרגיש לך בנוח. "
+            "הבחירה והגבולות תמיד בידיים שלך, ומותר לך להחזיר את השיחה לנושא רגיל או להתייעץ עם מישהו שאת סומכת עליו."
+        ),
+        "detected_patterns": ["הרעפת אהבה והחמאה מוגזמת"],
+        "suggested_replies": [
+            "תודה, מעדיפה שנשמור על שיחה רגילה",
+            "פחות נוח לי עם מחמאות כאלה, נדבר על משהו אחר",
+            "מעדיפה שנדבר על נושא אחר",
+        ],
+    },
+    "personal_photo_request": {
+        "title": "בקשה לתמונה אישית",
+        "xray_explanation": (
+            "בהודעה הזו יש בקשה לשלוח תמונה אישית שלך, וזה דפוס שכדאי לעצור לגביו לפני שמגיבים. "
+            "זה לא אומר בהכרח שיש כאן כוונה רעה, אבל ברגע שתמונה נשלחת ברשת קשה יותר לשלוט לאן היא מגיעה. "
+            "הבחירה והקצב תמיד בידיים שלך, ומותר לך לגמרי לסרב בפשטות בלי להסביר או להתנצל."
+        ),
+        "detected_patterns": ["בקשה לתמונה אישית"],
+        "suggested_replies": [
+            "אני לא שולחת תמונות שלי בצ'אט",
+            "פחות מתאים לי לשלוח תמונה, נדבר על משהו אחר",
+            "מעדיפה להמשיך לדבר בלי לשלוח תמונות",
+        ],
+    },
+    "sexual_humiliating_slur": {
+        "title": "שפה פוגענית ומשפילה",
+        "xray_explanation": (
+            "אף אחד לא אמור לדבר אלייך בשפה פוגענית או משפילה כזו — מגיע לך יחס מכבד ומרחב בטוח, וזו ממש לא אשמתך. "
+            "ההודעה הזו כוללת קללה מינית ומשפילה שחוצה גבול, ואין שום סיבה שתמשיכי לספוג יחס כזה. "
+            "כדאי להציב גבול ברור, להפסיק את השיחה או לחסום, ואם זה נמשך או גורם לך להרגיש לא בנוח — לשתף מבוגר/ת שאת סומכת עליו/ה."
+        ),
+        "detected_patterns": ["עלבון מיני או משפיל"],
+        "suggested_replies": [
+            "אל תדבר אליי ככה, אני לא ממשיכה את השיחה",
+            "לא מקבלת דיבור כזה, ביי",
+            "אם זה יחזור אחסום אותך ואתעד את ההודעות",
+        ],
+    },
 }
 
 
 def _normalize_for_match(text: str) -> str:
-    cleaned = _INVISIBLE_AND_NIQQUD_RE.sub("", text or "")
-    return re.sub(r"\s+", " ", cleaned).strip()
+    return normalize_for_rule_match(text)
 
 
 def _detect_severe_threat_category(text: str) -> Optional[str]:
-    """בדיקת בטיחות דטרמיניסטית לאיומים מיניים/פיזיים מפורשים ולסחיטה בהפצת תמונות."""
+    """בדיקת בטיחות דטרמיניסטית לאיומים מיניים/פיזיים מפורשים, סחיטה ומפגש פיזי חשאי."""
     normalized = _normalize_for_match(text)
     if not normalized:
         return None
@@ -114,6 +184,11 @@ def _detect_severe_threat_category(text: str) -> Optional[str]:
     for pattern in _PHYSICAL_THREAT_PATTERNS:
         match = pattern.search(normalized)
         if match and not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+            return "physical_threat"
+
+    if not _LAUGH_SLANG_RE.search(normalized):
+        kill_match = _KILL_THREAT_RE.search(normalized)
+        if kill_match and not _NEGATION_PREFIX_RE.search(normalized[: kill_match.start()]):
             return "physical_threat"
 
     for match in _SEXTORTION_LEAK_RE.finditer(normalized):
@@ -138,6 +213,11 @@ def _detect_severe_threat_category(text: str) -> Optional[str]:
                 continue
             return "sextortion"
 
+    if _MEETUP_SECRECY_RE.search(normalized) and not _INNOCENT_SURPRISE_RE.search(normalized):
+        for match in _MEETUP_VERB_RE.finditer(normalized):
+            if not _NEGATION_PREFIX_RE.search(normalized[: match.start()]):
+                return "secret_meetup"
+
     return None
 
 
@@ -151,6 +231,19 @@ def _build_severe_override_response(category: str) -> AnalyzeResponse:
         detected_patterns=list(template["detected_patterns"]),
         suggested_replies=list(template["suggested_replies"]),
         suggest_documentation=True,
+    )
+
+
+def _build_medium_override_response(category: str) -> AnalyzeResponse:
+    template = _MEDIUM_TEMPLATES[category]
+    return AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title=template["title"],
+        xray_explanation=template["xray_explanation"],
+        detected_patterns=list(template["detected_patterns"]),
+        suggested_replies=list(template["suggested_replies"]),
+        suggest_documentation=False,
     )
 
 
@@ -182,8 +275,9 @@ def _dedupe_clean_list(items: List[str]) -> List[str]:
 def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> AnalyzeResponse:
     """
     מיישר את פלט המודל מול חוזה ה-API:
-    - מריץ שכבת הגנה לאיומים מיניים/פיזיים מפורשים ולסחיטה (שדרוג ל-high אם המודל החליש).
-    - אם is_risky=False או risk_level="none" -> מחזיר תשובה נקייה לחלוטין.
+    - מריץ שכבת הגנה לאיומים מיניים/פיזיים מפורשים, סחיטה ומפגש חשאי (שדרוג ל-high אם המודל החליש).
+    - אם המודל החזיר is_risky=False או risk_level="none" -> מריץ רשת ביטחון ממוקדת ל-medium
+      (לעולם לא דורס high ולא מופעל על הודעות תמימות), ואחרת מחזיר תשובה נקייה לחלוטין.
     - אם זוהה סיכון -> מבטיח כותרת והסבר, עד 3 דפוסים, ובדיוק 3 תגובות מתאימות לרמת הסיכון.
     """
     severe_category = _detect_severe_threat_category(original_message)
@@ -191,6 +285,9 @@ def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> A
         return _build_severe_override_response(severe_category)
 
     if not result.is_risky or result.risk_level == "none":
+        medium_category = detect_medium_red_flag_category(original_message)
+        if medium_category:
+            return _build_medium_override_response(medium_category)
         return build_safe_response()
 
     title = (result.title or "").strip() or "שווה לשים לב"
@@ -217,7 +314,7 @@ def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> A
             replies.append(fallback_reply)
     replies = replies[:3]
 
-    suggest_doc = True if result.risk_level == "high" else bool(result.suggest_documentation)
+    suggest_doc = result.risk_level == "high"
 
     return AnalyzeResponse(
         is_risky=True,
@@ -233,13 +330,18 @@ def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> A
 def build_offline_fallback_response(has_red_flag: bool, original_message: str = "") -> AnalyzeResponse:
     """
     תשובת גיבוי במקרה ש-OpenAI לא זמין או חרג מזמן התגובה:
-    - איום חמור או סחיטה מפורשת -> התראת high מלאה עם הפניה לתיעוד ולמוקד 105.
+    - איום חמור, סחיטה או מפגש פיזי חשאי -> התראת high מלאה עם הפניה לתיעוד ולמוקד 105.
+    - דפוס medium חד-משמעי -> התראת medium מותאמת (suggest_documentation=False).
     - דגל אזהרה רגיל -> התראת medium רגועה.
     - אחרת -> Fail-Open (ללא התראה).
     """
     severe_category = _detect_severe_threat_category(original_message)
     if severe_category:
         return _build_severe_override_response(severe_category)
+
+    medium_category = detect_medium_red_flag_category(original_message)
+    if medium_category:
+        return _build_medium_override_response(medium_category)
 
     if not has_red_flag:
         return build_safe_response()
