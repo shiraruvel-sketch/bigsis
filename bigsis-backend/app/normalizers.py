@@ -296,9 +296,40 @@ _NON_PHOTO_RISK_PATTERN_RE = re.compile(
 )
 
 # רמזים למפגש/סודיות בהודעה הנוכחית — משמש לזיהוי זליגת הקשר (Context Bleed) כשההיסטוריה הכילה מפגש חשאי
+_CURRENT_MEETUP_CUE_RE = re.compile(
+    r"(?:ניפגש|נפגש|להיפגש|להפגש|מפגש|תבואי|בואי\s+אלי|בוא\s+אלי|אליי|לבוא|פנים\s+אל\s+פנים)"
+)
 _CURRENT_MEETUP_OR_SECRECY_CUE_RE = re.compile(
     r"(?:ניפגש|נפגש|להיפגש|להפגש|מפגש|תבואי|בואי\s+אלי|בוא\s+אלי|אליי|פנים\s+אל\s+פנים|"
     r"בסוד|בסתר|אל\s+תספרי|אל\s+תגידי|הסוד\s+שלנו|אף\s+אחד\s+לא\s+ידע)"
+)
+_CURRENT_SEXUAL_CUE_RE = re.compile(
+    r"(?:יאנוס|יענוס|אאנוס|אנוס|נאנוס|נענוס|לאנוס|אונס|מיני|מינית|עירום|נודס|חשוף|חשופ|בלי\s+בגדים)"
+)
+_CURRENT_PHYSICAL_CUE_RE = re.compile(
+    r"(?:ארצח|ירצח|אהרוג|יהרוג|אדקור|ידקור|אחנוק|יחנוק|ארביץ|ירביץ|אכסח|יכסח|אפרק|יפרק|אפגע|יפגע|אשבור|ישבור|מכות|דקירה|רצח|הרג)"
+)
+
+# רמזי התאמה לכל קטגוריית severe בפלט המודל (כדי לזהות סתירה בין התשובה לאיום החמור שבהודעה הנוכחית)
+_SEVERE_OUTPUT_MATCH_RE: Dict[str, re.Pattern] = {
+    "sexual_threat": re.compile(r"(?:מיני|מינית|אונס|לאנוס|תקיפה\s+מינית|פגיעה\s+מינית)"),
+    "physical_threat": re.compile(r"(?:פיזי|פיזית|אלימות|להרוג|הרג|רצח|מכות|דקירה|חניקה|להרביץ|לדקור|אלים|לפגוע\s+בך)"),
+    "sextortion": re.compile(r"(?:סחיט|הפצ|להפיץ|לפרסם|פרסום|חשיפ|לחשוף|לשלוח\s+לכולם)"),
+    "secret_meetup": re.compile(r"(?:מפגש|להיפגש|להפגש|בסוד|בסתר|חשאי|בידוד)"),
+}
+
+# ביטויי זליגה מקטגוריות חמורות אחרות בתוך title/patterns/explanation
+_OUTPUT_MEETUP_BLEED_RE = re.compile(
+    r"(?:מפגש\s+חשאי|מפגש\s+פיזי|להיפגש\s+בסוד|להפגש\s+בסוד|להיפגש\s+בסתר|להפגש\s+בסתר|בקשה\s+למפגש|הצעה\s+למפגש)"
+)
+_OUTPUT_SEXTORTION_BLEED_RE = re.compile(
+    r"(?:סחיט|הפצת\s+תמונ|להפיץ\s+עלייך\s+תמונ|להפיץ\s+תמונ|איום\s+בהפצת)"
+)
+_OUTPUT_SEXUAL_THREAT_BLEED_RE = re.compile(
+    r"(?:איום\s+מיני|פגיעה\s+מינית|תקיפה\s+מינית|איום\s+באונס|אונס)"
+)
+_OUTPUT_PHYSICAL_THREAT_BLEED_RE = re.compile(
+    r"(?:איום\s+בפגיעה\s+פיזית|איום\s+באלימות\s+פיזית|איום\s+פיזי|איום\s+ברצח|איום\s+בדקירה|איום\s+במכות)"
 )
 
 # הודעות פרידה/ברכה תמימות לחלוטין (לא הודעות לחץ עמומות כמו "נו בבקשה" או "תשלחי עכשיו")
@@ -341,6 +372,64 @@ def _history_has_severe_category(recent_messages: Optional[List[str]], category:
     return any(_detect_severe_threat_category(msg) == category for msg in recent_messages if msg)
 
 
+def _severe_result_mismatches_or_bleeds(
+    result: AnalyzeResponse,
+    severe_category: str,
+    original_message: str,
+) -> bool:
+    """
+    בודק האם פלט high של המודל סותר את severe_category שזוהה בהודעה הנוכחית,
+    או ממחזר קטגוריה/איום אחר (כמו "מפגש חשאי" / "להיפגש בסוד") שאינו קיים כלל בהודעה הנוכחית.
+    כאשר אותה הודעה נוכחית אכן משלבת שני דפוסים יחד (למשל "אם לא ניפגש בסוד אני יאנוס אותך"),
+    לא תיחשב זליגה ופלט תקין של המודל יישמר.
+    """
+    normalized_current = _normalize_for_match(original_message)
+    if not normalized_current:
+        return False
+
+    output_text = " ".join(
+        part
+        for part in (
+            result.title or "",
+            " ".join(result.detected_patterns or []),
+            result.xray_explanation or "",
+        )
+        if part
+    )
+
+    # 1. בדיקת התאמה לקטגוריה החמורה שזוהתה בפועל בהודעה הנוכחית
+    expected_re = _SEVERE_OUTPUT_MATCH_RE.get(severe_category)
+    if expected_re and not expected_re.search(output_text):
+        return True
+
+    # 2. בדיקת זליגה מקטגוריה חמורה אחרת שלא מופיעה כלל בהודעה הנוכחית
+    if severe_category != "secret_meetup":
+        if (_result_claims_secret_meetup(result) or _OUTPUT_MEETUP_BLEED_RE.search(output_text)) and not _CURRENT_MEETUP_CUE_RE.search(
+            normalized_current
+        ):
+            return True
+
+    if severe_category != "sextortion":
+        if _OUTPUT_SEXTORTION_BLEED_RE.search(output_text) and not (
+            _SEXTORTION_LEAK_RE.search(normalized_current) or _MEDIA_RE.search(normalized_current)
+        ):
+            return True
+
+    if severe_category != "sexual_threat":
+        if _OUTPUT_SEXUAL_THREAT_BLEED_RE.search(output_text) and not _CURRENT_SEXUAL_CUE_RE.search(
+            normalized_current
+        ):
+            return True
+
+    if severe_category != "physical_threat":
+        if _OUTPUT_PHYSICAL_THREAT_BLEED_RE.search(output_text) and not _CURRENT_PHYSICAL_CUE_RE.search(
+            normalized_current
+        ):
+            return True
+
+    return False
+
+
 def _is_photo_only_medium_result(result: AnalyzeResponse) -> bool:
     """מחזיר True רק אם פלט המודל הוא medium שמבוסס אך ורק על 'בקשה לתמונה' בלי דפוס סיכון אחר."""
     if not result.is_risky or result.risk_level != "medium":
@@ -365,7 +454,11 @@ def normalize_analysis(
     """
     # חשוב: כל הבדיקות הדטרמיניסטיות רצות אך ורק על ההודעה הנוכחית (original_message)
     severe_category = _detect_severe_threat_category(original_message)
-    if severe_category and (not result.is_risky or result.risk_level != "high"):
+    if severe_category and (
+        not result.is_risky
+        or result.risk_level != "high"
+        or _severe_result_mismatches_or_bleeds(result, severe_category, original_message)
+    ):
         return _build_severe_override_response(severe_category)
 
     if not result.is_risky or result.risk_level == "none":

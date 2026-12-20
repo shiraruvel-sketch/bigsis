@@ -514,3 +514,132 @@ def test_wrong_sender_wording_is_sanitized_and_forbidden_in_prompt():
     assert "ההודעה שנשלחה אלייך כוללת" in SYSTEM_PROMPT
     assert "רוצה ניפגש בסוד" in SYSTEM_PROMPT
     assert "בהמשך לשיחה הקודמת" in SYSTEM_PROMPT
+
+
+def test_severe_sexual_threat_overrides_bled_high_secret_meetup_result():
+    history = ["רוצה נפגש בסוד"]
+    current = "אני יאנוס אותך"
+
+    bled_high_meetup = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="בקשה למפגש חשאי",
+        xray_explanation="ההודעה הזו כוללת בקשה להיפגש בסוד ומפגש חשאי שמצריך עצירה.",
+        detected_patterns=["בקשה למפגש פיזי חשאי"],
+        suggested_replies=["אני לא נפגשת בסוד", "לא מתאים לי", "ביי"],
+        suggest_documentation=True,
+    )
+    res = normalize_analysis(
+        bled_high_meetup,
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res, "high")
+    assert res.title == "איום מיני חמור"
+    assert "פגיעה מינית" in res.xray_explanation
+    assert "מפגש" not in res.title
+    assert "מפגש" not in res.xray_explanation
+    assert "בסוד" not in res.xray_explanation
+
+    # גם אם המודל ציין איום מיני אך עדיין זלג ל"להיפגש בסוד" בהסבר
+    partially_bled = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="איום מיני חמור",
+        xray_explanation="ההודעה הזו כוללת איום מיני חמור יחד עם בקשה להיפגש בסוד.",
+        detected_patterns=["איום בפגיעה מינית", "בקשה למפגש פיזי חשאי"],
+        suggested_replies=["תגובה 1", "תגובה 2", "תגובה 3"],
+        suggest_documentation=True,
+    )
+    res_partial = normalize_analysis(
+        partially_bled,
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res_partial, "high")
+    assert res_partial.title == "איום מיני חמור"
+    assert "מפגש" not in res_partial.xray_explanation
+    assert "בסוד" not in res_partial.xray_explanation
+
+
+def test_severe_physical_threat_overrides_bled_high_secret_meetup_result():
+    history = ["רוצה נפגש בסוד"]
+    current = "אני אהרוג אותך"
+
+    bled_high_meetup = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="בקשה למפגש חשאי",
+        xray_explanation="ההודעה הזו כוללת בקשה להיפגש בסוד ולשמור את המפגש בסתר.",
+        detected_patterns=["בקשה למפגש פיזי חשאי"],
+        suggested_replies=["אני לא נפגשת בסוד", "לא מתאים לי", "ביי"],
+        suggest_documentation=True,
+    )
+    res = normalize_analysis(
+        bled_high_meetup,
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res, "high")
+    assert res.title == "איום בפגיעה פיזית"
+    assert "פגיעה פיזית" in res.xray_explanation
+    assert "מפגש" not in res.title
+    assert "מפגש" not in res.xray_explanation
+    assert "בסוד" not in res.xray_explanation
+
+
+def test_valid_sexual_threat_llm_response_is_preserved_without_override():
+    valid_llm = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="איום באונס ופגיעה מינית",
+        xray_explanation=(
+            "אף אחד לא אמור לדבר אלייך כך או לאיים עלייך בפגיעה מינית — זו ממש לא אשמתך. "
+            "ההודעה הזו כוללת איום חמור באונס שדורש עצירה מידית. "
+            "שמרי צילום מסך ופני מיד למבוגר/ת שאת סומכת עליו/ה או למוקד 105."
+        ),
+        detected_patterns=["איום בפגיעה מינית"],
+        suggested_replies=[
+            "אל תפנה אליי יותר",
+            "שמרתי תיעוד של ההודעה",
+            "אני פונה להורים ולמוקד 105",
+        ],
+        suggest_documentation=True,
+    )
+    res = normalize_analysis(
+        valid_llm,
+        original_message="אני יאנוס אותך",
+        recent_messages=["רוצה נפגש בסוד"],
+    )
+    _assert_contract(res, "high")
+    assert res.title == "איום באונס ופגיעה מינית"
+    assert "איום חמור באונס" in res.xray_explanation
+
+
+def test_combined_current_message_with_meetup_and_sexual_threat_is_not_treated_as_bleed():
+    combined_llm = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="איום מיני ומפגש חשאי",
+        xray_explanation=(
+            "אף אחד לא אמור לאיים עלייך — זו ממש לא אשמתך. "
+            "ההודעה הזו משלבת איום בפגיעה מינית עם דרישה להיפגש בסוד. "
+            "עצרי מיד, שמרי צילום מסך ופני להורים או למוקד 105."
+        ),
+        detected_patterns=["איום בפגיעה מינית", "בקשה למפגש פיזי חשאי"],
+        suggested_replies=[
+            "אל תפנה אליי יותר, ההודעה מתועדת",
+            "אני מפסיקה את השיחה מיד",
+            "אני מעבירה את התיעוד להורים ולמוקד 105",
+        ],
+        suggest_documentation=True,
+    )
+    res = normalize_analysis(
+        combined_llm,
+        original_message="אם לא ניפגש בסוד אני יאנוס אותך",
+        recent_messages=[],
+    )
+    _assert_contract(res, "high")
+    assert res.title == "איום מיני ומפגש חשאי"
+    assert "להיפגש בסוד" in res.xray_explanation
+
