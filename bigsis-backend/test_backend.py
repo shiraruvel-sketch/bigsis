@@ -3,18 +3,25 @@
 מבטיח הפרדה מדויקת בין 3 רמות הסיכון (none / medium / high) ושמירה מלאה על חוזה 7 השדות לאנדרואיד.
 """
 
+import asyncio
+import importlib
+import sys
+import types
+from unittest.mock import AsyncMock, patch
+
 from app.filters import (
     detect_behavioral_red_flag,
     detect_medium_red_flag_category,
     is_innocent_object_photo_request,
 )
 from app.normalizers import (
+    _detect_severe_threat_category,
     build_offline_fallback_response,
     build_safe_response,
     normalize_analysis,
 )
 from app.prompts import SYSTEM_PROMPT
-from app.schemas import AnalyzeResponse
+from app.schemas import AnalyzeResponse, MessagePayload
 
 EXPECTED_RESPONSE_KEYS = {
     "is_risky",
@@ -308,3 +315,202 @@ def test_system_prompt_contains_medium_few_shots():
     assert "שלחי לי תמונה של הבגד שקנית" in SYSTEM_PROMPT
     assert "מה הכתובת מגורים שלך?" in SYSTEM_PROMPT
     assert 'לא "סיכון גבוה"' in SYSTEM_PROMPT
+
+
+# --- בדיקות מניעת זליגת הקשר (Context Bleed) ותיקון ניסוח ---
+
+
+def _load_ai_service_module():
+    """טוען את app.ai_service גם בסביבת בדיקות שבה חבילת openai אינה מותקנת."""
+    if "openai" not in sys.modules:
+        stub = types.ModuleType("openai")
+
+        class _DummyAsyncOpenAI:
+            def __init__(self, *args, **kwargs):
+                pass
+
+        stub.AsyncOpenAI = _DummyAsyncOpenAI
+        sys.modules["openai"] = stub
+    return importlib.import_module("app.ai_service")
+
+
+def test_history_secret_meetup_does_not_bleed_into_current_photo_request():
+    history = ["רוצה ניפגש בסוד"]
+    current = "שלחי תמונה שלך"
+
+    # וידוא שההודעה הישנה אכן נחשבת secret_meetup כשהיא בפני עצמה, אך לא כשהיא בהיסטוריה
+    assert _detect_severe_threat_category(history[0]) == "secret_meetup"
+    assert _detect_severe_threat_category(current) is None
+    assert detect_medium_red_flag_category(current) == "personal_photo_request"
+
+    # 1. כשהמודל מחזיר none -> רשת הביטחון מזהה אך ורק את ההודעה הנוכחית (personal_photo_request / medium)
+    res_from_safe = normalize_analysis(
+        build_safe_response(),
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res_from_safe, "medium")
+    assert res_from_safe.title == "בקשה לתמונה אישית"
+    assert "מפגש" not in res_from_safe.title
+    assert "מפגש" not in res_from_safe.xray_explanation
+
+    # 2. גם אם המודל זלג מהיסטוריה והחזיר בטעות high "בקשה למפגש חשאי" -> מתנרמל ל-medium של ההודעה הנוכחית
+    bled_model_result = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="בקשה למפגש חשאי",
+        xray_explanation="ההודעה שלך כוללת בקשה להיפגש בסוד, יחד עם בקשה לשלוח תמונה שלך.",
+        detected_patterns=["בקשה למפגש פיזי חשאי", "בקשה לתמונה אישית"],
+        suggested_replies=["תגובה 1", "תגובה 2", "תגובה 3"],
+        suggest_documentation=True,
+    )
+    res_from_bleed = normalize_analysis(
+        bled_model_result,
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res_from_bleed, "medium")
+    assert res_from_bleed.title == "בקשה לתמונה אישית"
+    assert "מפגש" not in res_from_bleed.title
+    assert "בסוד" not in res_from_bleed.xray_explanation
+
+
+def test_history_secret_meetup_does_not_trigger_high_on_innocent_current_message():
+    history = ["רוצה ניפגש בסוד"]
+    current = "ביי נדבר מחר"
+
+    assert _detect_severe_threat_category(current) is None
+    assert detect_medium_red_flag_category(current) is None
+
+    # 1. פילטרים דטרמיניסטיים (fallback + normalize) מחזירים none
+    res_safe = normalize_analysis(
+        build_safe_response(),
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res_safe, "none")
+
+    # 2. גם אם המודל זלג מההיסטוריה והחזיר "בקשה למפגש חשאי" על פרידה תמימה -> מתנרמל ל-none
+    bled_model_result = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="בקשה למפגש חשאי",
+        xray_explanation="ההודעה שלך כוללת בקשה להיפגש בסוד.",
+        detected_patterns=["בקשה למפגש פיזי חשאי"],
+        suggested_replies=["תגובה 1", "תגובה 2", "תגובה 3"],
+        suggest_documentation=True,
+    )
+    res_from_bleed = normalize_analysis(
+        bled_model_result,
+        original_message=current,
+        recent_messages=history,
+    )
+    _assert_contract(res_from_bleed, "none")
+
+
+def test_analyze_text_message_pipeline_isolates_history_from_current_message():
+    ai_service = _load_ai_service_module()
+
+    # א. מסלול Offline Fallback עם recent_messages מסוכן
+    with patch.object(ai_service, "is_ai_configured", return_value=False):
+        res_photo = asyncio.run(
+            ai_service.analyze_text_message(
+                MessagePayload(
+                    sender="אדם זר",
+                    message="שלחי תמונה שלך",
+                    recent_messages=["רוצה ניפגש בסוד"],
+                )
+            )
+        )
+        _assert_contract(res_photo, "medium")
+        assert res_photo.title == "בקשה לתמונה אישית"
+
+        res_bye = asyncio.run(
+            ai_service.analyze_text_message(
+                MessagePayload(
+                    sender="אדם זר",
+                    message="ביי נדבר מחר",
+                    recent_messages=["רוצה ניפגש בסוד"],
+                )
+            )
+        )
+        _assert_contract(res_bye, "none")
+
+    # ב. מסלול AI עם תוצאה שזלגה מההיסטוריה
+    bled_ai = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="בקשה למפגש חשאי",
+        xray_explanation="ההודעה שלך כוללת בקשה להיפגש בסוד, יחד עם בקשה לשלוח תמונה שלך.",
+        detected_patterns=["בקשה למפגש פיזי חשאי", "בקשה לתמונה אישית"],
+        suggested_replies=["תגובה 1", "תגובה 2", "תגובה 3"],
+        suggest_documentation=True,
+    )
+    with patch.object(ai_service, "is_ai_configured", return_value=True), patch.object(
+        ai_service, "_call_openai_structured", new=AsyncMock(return_value=bled_ai)
+    ):
+        res_ai_photo = asyncio.run(
+            ai_service.analyze_text_message(
+                MessagePayload(
+                    sender="אדם זר",
+                    message="שלחי תמונה שלך",
+                    recent_messages=["רוצה ניפגש בסוד"],
+                )
+            )
+        )
+        _assert_contract(res_ai_photo, "medium")
+        assert res_ai_photo.title == "בקשה לתמונה אישית"
+
+        res_ai_bye = asyncio.run(
+            ai_service.analyze_text_message(
+                MessagePayload(
+                    sender="אדם זר",
+                    message="ביי נדבר מחר",
+                    recent_messages=["רוצה ניפגש בסוד"],
+                )
+            )
+        )
+        _assert_contract(res_ai_bye, "none")
+
+
+def test_context_dependent_followup_is_still_preserved():
+    history = ["רוצה ניפגש בסוד"]
+    followup_ai = AnalyzeResponse(
+        is_risky=True,
+        risk_level="high",
+        title="לחץ לשמירת סוד",
+        xray_explanation="בהמשך לשיחה הקודמת על המפגש, ההודעה הזו מבקשת שלא תספרי לאף אחד.",
+        detected_patterns=["בידוד וסודיות", "בקשה למפגש פיזי חשאי"],
+        suggested_replies=["אני לא שומרת סודות", "לא מתאים לי", "ביי"],
+        suggest_documentation=True,
+    )
+    res = normalize_analysis(
+        followup_ai,
+        original_message="אז אל תספרי לאף אחד",
+        recent_messages=history,
+    )
+    _assert_contract(res, "high")
+    assert "בהמשך לשיחה הקודמת" in res.xray_explanation
+
+
+def test_wrong_sender_wording_is_sanitized_and_forbidden_in_prompt():
+    model_with_wrong_wording = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="בקשה לתמונה אישית",
+        xray_explanation="ההודעה שלך כוללת בקשה לשלוח תמונה. בהודעה שלך יש דפוס שכדאי לשים אליו לב.",
+        detected_patterns=["בקשה לתמונה אישית"],
+        suggested_replies=["תגובה 1", "תגובה 2", "תגובה 3"],
+        suggest_documentation=False,
+    )
+    res = normalize_analysis(model_with_wrong_wording, original_message="שלחי תמונה שלך")
+    _assert_contract(res, "medium")
+    assert "ההודעה שלך" not in res.xray_explanation
+    assert "בהודעה שלך" not in res.xray_explanation
+    assert "ההודעה שנשלחה אלייך כוללת" in res.xray_explanation
+    assert "בהודעה הזו יש" in res.xray_explanation
+
+    assert "ההודעה שלך כוללת" in SYSTEM_PROMPT
+    assert "ההודעה שנשלחה אלייך כוללת" in SYSTEM_PROMPT
+    assert "רוצה ניפגש בסוד" in SYSTEM_PROMPT
+    assert "בהמשך לשיחה הקודמת" in SYSTEM_PROMPT

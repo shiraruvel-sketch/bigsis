@@ -295,6 +295,51 @@ _NON_PHOTO_RISK_PATTERN_RE = re.compile(
     r"עלבון|קללה|פוגענ|איום|מפגש|סחיט|אינטימ|עירום|לחץ|סתיר|חודרנ)"
 )
 
+# רמזים למפגש/סודיות בהודעה הנוכחית — משמש לזיהוי זליגת הקשר (Context Bleed) כשההיסטוריה הכילה מפגש חשאי
+_CURRENT_MEETUP_OR_SECRECY_CUE_RE = re.compile(
+    r"(?:ניפגש|נפגש|להיפגש|להפגש|מפגש|תבואי|בואי\s+אלי|בוא\s+אלי|אליי|פנים\s+אל\s+פנים|"
+    r"בסוד|בסתר|אל\s+תספרי|אל\s+תגידי|הסוד\s+שלנו|אף\s+אחד\s+לא\s+ידע)"
+)
+
+# הודעות פרידה/ברכה תמימות לחלוטין (לא הודעות לחץ עמומות כמו "נו בבקשה" או "תשלחי עכשיו")
+_PURE_INNOCENT_SMALLTALK_RE = re.compile(
+    r"^[^\wא-ת]*(?:"
+    r"(?:טוב\s+|יאללה\s+|אוקיי\s+|אוקי\s+|סבבה\s+)?"
+    r"(?:ביי|להתראות|נדבר\s+(?:מחר|בערב|אחר\s+כך|אחרי\s+זה|מאוחר\s+יותר|בקרוב)|"
+    r"ביי\s+נדבר\s+(?:מחר|בערב|אחר\s+כך|בקרוב)|לילה\s+טוב|בוקר\s+טוב|שבת\s+שלום|"
+    r"היי\s+מה\s+קורה|מה\s+קורה|מה\s+נשמע|הכל\s+טוב|אוקיי|אוקי|סבבה|תודה(?:\s+רבה)?)"
+    r")[^\wא-ת]*$",
+    re.IGNORECASE,
+)
+
+# מניעת ניסוח שגוי כאילו המשתמשת שלחה את ההודעה ("ההודעה שלך כוללת...")
+_WRONG_SENDER_WORDING_REPLACEMENTS: Tuple[Tuple[re.Pattern, str], ...] = (
+    (re.compile(r"בהודעה\s+שלך"), "בהודעה הזו"),
+    (re.compile(r"מההודעה\s+שלך"), "מההודעה שנשלחה אלייך"),
+    (re.compile(r"להודעה\s+שלך"), "להודעה שנשלחה אלייך"),
+    (re.compile(r"ההודעה\s+שלך"), "ההודעה שנשלחה אלייך"),
+)
+
+
+def _sanitize_explanation_wording(explanation: str) -> str:
+    """מתקן ניסוח שגוי כמו 'ההודעה שלך כוללת...' ל-'ההודעה שנשלחה אלייך כוללת...'."""
+    fixed = explanation
+    for pattern, replacement in _WRONG_SENDER_WORDING_REPLACEMENTS:
+        fixed = pattern.sub(replacement, fixed)
+    return fixed
+
+
+def _result_claims_secret_meetup(result: AnalyzeResponse) -> bool:
+    if "מפגש" in (result.title or ""):
+        return True
+    return any("מפגש" in (p or "") for p in result.detected_patterns)
+
+
+def _history_has_severe_category(recent_messages: Optional[List[str]], category: str) -> bool:
+    if not recent_messages:
+        return False
+    return any(_detect_severe_threat_category(msg) == category for msg in recent_messages if msg)
+
 
 def _is_photo_only_medium_result(result: AnalyzeResponse) -> bool:
     """מחזיר True רק אם פלט המודל הוא medium שמבוסס אך ורק על 'בקשה לתמונה' בלי דפוס סיכון אחר."""
@@ -306,15 +351,19 @@ def _is_photo_only_medium_result(result: AnalyzeResponse) -> bool:
     return all("תמונ" in p and not _NON_PHOTO_RISK_PATTERN_RE.search(p) for p in patterns)
 
 
-def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> AnalyzeResponse:
+def normalize_analysis(
+    result: AnalyzeResponse,
+    original_message: str = "",
+    recent_messages: Optional[List[str]] = None,
+) -> AnalyzeResponse:
     """
     מיישר את פלט המודל מול חוזה ה-API:
-    - מריץ שכבת הגנה לאיומים מיניים/פיזיים מפורשים, סחיטה ומפגש חשאי (שדרוג ל-high אם המודל החליש).
-    - אם המודל החזיר is_risky=False או risk_level="none" -> מריץ רשת ביטחון ממוקדת ל-medium
-      (לעולם לא דורס high ולא מופעל על הודעות תמימות), ואחרת מחזיר תשובה נקייה לחלוטין.
+    - מריץ שכבות הגנה דטרמיניסטיות (high ו-medium) אך ורק על original_message (ההודעה הנוכחית) ולעולם לא על היסטוריה.
+    - מונע זליגת הקשר (Context Bleed) שבה מפגש חשאי ישן מההיסטוריה דורס הודעה נוכחית עצמאית (כמו "שלחי תמונה שלך") או פרידה תמימה ("ביי נדבר מחר").
     - מונע התראת שווא מסוג "בקשה לתמונה אישית" (medium בלבד) על בקשות לתמונה של חפץ יומיומי/לימודי.
-    - אם זוהה סיכון -> מבטיח כותרת והסבר, עד 3 דפוסים, ובדיוק 3 תגובות מתאימות לרמת הסיכון.
+    - מתקן ניסוח שגוי ("ההודעה שלך...") ומבטיח כותרת, הסבר, עד 3 דפוסים ו-3 תגובות לפי חוזה 7 השדות.
     """
+    # חשוב: כל הבדיקות הדטרמיניסטיות רצות אך ורק על ההודעה הנוכחית (original_message)
     severe_category = _detect_severe_threat_category(original_message)
     if severe_category and (not result.is_risky or result.risk_level != "high"):
         return _build_severe_override_response(severe_category)
@@ -325,15 +374,34 @@ def normalize_analysis(result: AnalyzeResponse, original_message: str = "") -> A
             return _build_medium_override_response(medium_category)
         return build_safe_response()
 
+    # הגנת Context Bleed: אם המודל מחזר "מפגש חשאי" מההיסטוריה על הודעה נוכחית שאינה עוסקת במפגש/סודיות/תוכן אינטימי
+    normalized_current = _normalize_for_match(original_message)
+    if (
+        normalized_current
+        and not severe_category
+        and result.risk_level == "high"
+        and _result_claims_secret_meetup(result)
+        and not _CURRENT_MEETUP_OR_SECRECY_CUE_RE.search(normalized_current)
+        and not _EXPLICIT_MEDIA_RE.search(normalized_current)
+    ):
+        medium_category = detect_medium_red_flag_category(original_message)
+        if medium_category:
+            return _build_medium_override_response(medium_category)
+        if _PURE_INNOCENT_SMALLTALK_RE.match(normalized_current) and _history_has_severe_category(
+            recent_messages, "secret_meetup"
+        ):
+            return build_safe_response()
+
     if _is_photo_only_medium_result(result) and is_innocent_object_photo_request(original_message):
         return build_safe_response()
 
     title = (result.title or "").strip() or "שווה לשים לב"
-    explanation = (result.xray_explanation or "").strip() or (
+    raw_explanation = (result.xray_explanation or "").strip() or (
         "זוהה כאן ניסוח שכדאי לעצור רגע לגביו לפני שממשיכים בשיחה. "
         "מגיע לך להרגיש בנוח ובשליטה, והקצב תמיד בידיים שלך. "
         "שווה לבדוק אם ההודעה הזו מתאימה לך ואם צריך לעצור, לשמור תיעוד או להתייעץ עם מישהו שאת סומכת עליו."
     )
+    explanation = _sanitize_explanation_wording(raw_explanation)
 
     patterns = _dedupe_clean_list(result.detected_patterns)[:3]
     if not patterns:
