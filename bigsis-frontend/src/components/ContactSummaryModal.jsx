@@ -23,6 +23,7 @@ export function contactSummaryText(contact) {
     `שם / כינוי: ${contact.name}`,
     `איפה מדברים: ${platformLabels(contact.platforms)}`,
     `רמת סיכון: ${risk.label}`,
+    ...(contact.conversation_summary ? ["", `תמצית פרופיל מקומית: ${contact.conversation_summary}`] : []),
     "",
     "מה זוהה בשיחה:",
     patterns,
@@ -76,6 +77,12 @@ export default function ContactSummaryModal({ contact, onClose }) {
               {risk.label}
             </span>
           </div>
+          {contact.conversation_summary && (
+            <div>
+              <div className="font-bold text-[#1E1B3A] mb-1">תמצית פרופיל מקומית</div>
+              <p className="leading-snug">{contact.conversation_summary}</p>
+            </div>
+          )}
           <div>
             <div className="font-bold text-[#1E1B3A] mb-1">מה זוהה בשיחה</div>
             {contact.detected_patterns.length ? (

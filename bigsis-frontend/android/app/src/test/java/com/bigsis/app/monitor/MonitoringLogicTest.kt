@@ -311,4 +311,25 @@ class MonitoringLogicTest {
             ),
         )
     }
+
+    @Test
+    fun formatsConversationMemoryAndParsesSummaryUpdate() {
+        val mem = BigSisStore.ConversationMemory(
+            summary = "טוען שהוא בן 15.",
+            claimedFacts = listOf("טוען שהוא בן 15", "אומר שגר בתל אביב"),
+        )
+        val formatted = mem.formatForPrompt()
+        assertTrue(formatted.contains("בן 15"))
+        assertTrue(formatted.contains("תל אביב"))
+
+        val parsed = SummaryUpdateResult.fromJson(
+            JSONObject(
+                """{"updated":true,"conversation_summary":"סתירה בסיפור","claimed_facts":["טוען שהוא בן 15","סתירה: נוהג ברכב"],"contradiction_detected":true,"contradiction_note":"טען בן 15 וכעת נוהג"}""",
+            ),
+        )
+        assertTrue(parsed.updated)
+        assertTrue(parsed.contradictionDetected)
+        assertEquals(2, parsed.claimedFacts.size)
+        assertEquals("סתירה בסיפור", parsed.conversationSummary)
+    }
 }

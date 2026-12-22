@@ -166,8 +166,15 @@ class BigSisAccessibilityService : AccessibilityService() {
 
         val recent = ConversationBuffer.recentTexts(contact.id, 3)
         ConversationBuffer.add(contact.id, CapturedMessage(sender, newIncoming, now, ChatPlatform.WHATSAPP))
+        val memory = BigSisStore.getMemory(applicationContext, contact.id)
 
-        Analyzer.analyze(state.apiUrl, contact.name, newIncoming, recent) { result ->
+        Analyzer.analyze(
+            apiUrl = state.apiUrl,
+            sender = contact.name,
+            message = newIncoming,
+            recent = recent,
+            conversationSummary = memory.formatForPrompt(),
+        ) { result ->
             if (result.isRisky) {
                 AlertCenter.onRisk(
                     applicationContext,
@@ -180,6 +187,24 @@ class BigSisAccessibilityService : AccessibilityService() {
                         onTrial = contact.status == "trial",
                     ),
                 )
+            }
+            Analyzer.updateSummary(
+                apiUrl = state.apiUrl,
+                currentSummary = memory.summary,
+                claimedFacts = memory.claimedFacts,
+                message = newIncoming,
+                detectedPatterns = if (result.isRisky) result.patterns else emptyList(),
+                riskLevel = if (result.isRisky) result.riskLevel else "none",
+            ) { summaryRes ->
+                if (summaryRes.updated) {
+                    BigSisStore.saveMemory(
+                        applicationContext,
+                        contact.id,
+                        summaryRes.conversationSummary,
+                        summaryRes.claimedFacts,
+                    )
+                    main.post { BigSisPlugin.notifyRiskEventsAvailable() }
+                }
             }
         }
     }

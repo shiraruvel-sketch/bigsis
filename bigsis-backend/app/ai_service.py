@@ -18,6 +18,7 @@ from app.config import (
     OPENAI_MODELS,
     REPORT_TIMEOUT_SECONDS,
     REQUEST_TIMEOUT_SECONDS,
+    SUMMARY_TIMEOUT_SECONDS,
 )
 from app.filters import (
     clean_notification_text,
@@ -26,14 +27,17 @@ from app.filters import (
 )
 from app.normalizers import (
     build_fallback_report,
+    build_fallback_summary_update,
     build_offline_fallback_response,
     build_safe_response,
     normalize_analysis,
     normalize_report_response,
+    normalize_summary_update,
 )
 from app.prompts import (
     IMAGE_ANALYSIS_PROMPT,
     REPORT_SYSTEM_PROMPT,
+    SUMMARY_UPDATE_SYSTEM_PROMPT,
     SYSTEM_PROMPT,
 )
 from app.schemas import (
@@ -42,6 +46,8 @@ from app.schemas import (
     ReportAIOutput,
     ReportRequest,
     ReportResponse,
+    SummaryUpdateRequest,
+    SummaryUpdateResponse,
 )
 
 logger = logging.getLogger("bigsis.ai_service")
@@ -67,18 +73,30 @@ def _sanitize_for_xml_tag(text: str, max_len: int) -> str:
     return cleaned.replace("<", "‹").replace(">", "›")
 
 
-def _build_text_user_prompt(cleaned_message: str, recent_messages: List[str]) -> str:
-    """בונה את הודעת המשתמש למודל עם הפרדה ברורה בין ההקשר להודעה הנוכחית (ללא שליחת שם שולח)."""
+def _build_text_user_prompt(
+    cleaned_message: str,
+    recent_messages: List[str],
+    conversation_summary: Optional[str] = None,
+) -> str:
+    """בונה את הודעת המשתמש למודל עם הפרדה ברורה בין פרופיל מקומי, הקשר והודעה נוכחית (ללא שם שולח)."""
     safe_recent = [
         _sanitize_for_xml_tag(msg, max_len=400)
         for msg in recent_messages[-3:]
         if msg and clean_notification_text(msg)
     ]
     safe_current = _sanitize_for_xml_tag(cleaned_message, max_len=1500)
+    safe_summary = _sanitize_for_xml_tag(conversation_summary or "", max_len=350)
 
     context_block = "\n".join(f"- {m}" for m in safe_recent) if safe_recent else "(אין הודעות קודמות)"
+    profile_section = (
+        "תמצית פרופיל מקומית מהמכשיר (לזיהוי סתירות עובדתיות או הסלמה הדרגתית בלבד — אין למחזר ממנה התראות עבר):\n"
+        f"<sender_profile>\n{safe_summary}\n</sender_profile>\n\n"
+        if safe_summary
+        else ""
+    )
 
     return (
+        f"{profile_section}"
         "היסטוריית שיחה קודמת (לרקע בלבד — כבר טופלה, אין לסווג או למחזר ממנה איומים):\n"
         f"<recent_context>\n{context_block}\n</recent_context>\n\n"
         "ההודעה הנוכחית בלבד לניתוח ולסיווג (הודעה שהמשתמשת קיבלה):\n"
@@ -145,9 +163,14 @@ async def analyze_text_message(payload: MessagePayload) -> AnalyzeResponse:
         return build_offline_fallback_response(
             detect_behavioral_red_flag(cleaned_message),
             original_message=cleaned_message,
+            conversation_summary=payload.conversation_summary,
         )
 
-    user_prompt = _build_text_user_prompt(cleaned_message, payload.recent_messages)
+    user_prompt = _build_text_user_prompt(
+        cleaned_message,
+        payload.recent_messages,
+        conversation_summary=payload.conversation_summary,
+    )
     ai_result = await _call_openai_structured(
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -162,12 +185,14 @@ async def analyze_text_message(payload: MessagePayload) -> AnalyzeResponse:
         return build_offline_fallback_response(
             detect_behavioral_red_flag(cleaned_message),
             original_message=cleaned_message,
+            conversation_summary=payload.conversation_summary,
         )
 
     return normalize_analysis(
         ai_result,
         original_message=cleaned_message,
         recent_messages=payload.recent_messages,
+        conversation_summary=payload.conversation_summary,
     )
 
 
@@ -249,3 +274,56 @@ async def generate_105_report(request: ReportRequest) -> ReportResponse:
         return build_fallback_report(request)
 
     return normalize_report_response(ai_output, request)
+
+
+async def update_conversation_summary(request: SummaryUpdateRequest) -> SummaryUpdateResponse:
+    """
+    מעדכן תמצית פרופיל קצרה ונטולת ציטוטים גולמיים לשמירה בארגז החול של האפליקציה בלבד.
+    Stateless: השרת מעבד רגעית, לא שומר דבר, ולא מדפיס תוכן הודעות ללוגים.
+    """
+    cleaned_message = clean_notification_text(request.message)
+    if is_ignorable_message(cleaned_message):
+        return SummaryUpdateResponse(
+            updated=False,
+            conversation_summary=(request.current_summary or "").strip()[:280],
+            claimed_facts=[f.strip()[:80] for f in request.claimed_facts if f and f.strip()][:6],
+            contradiction_detected=False,
+            contradiction_note="",
+        )
+
+    if not is_ai_configured():
+        return build_fallback_summary_update(request)
+
+    safe_summary = _sanitize_for_xml_tag(request.current_summary or "", max_len=300) or "(עדיין אין תמצית קודמת)"
+    safe_facts = [
+        _sanitize_for_xml_tag(f, max_len=100)
+        for f in request.claimed_facts[:6]
+        if f and clean_notification_text(f)
+    ]
+    facts_block = "\n".join(f"- {f}" for f in safe_facts) if safe_facts else "(אין טענות קודמות)"
+    safe_message = _sanitize_for_xml_tag(cleaned_message, max_len=1000)
+    patterns_text = ", ".join(request.detected_patterns[:3]) if request.detected_patterns else "אין"
+
+    user_prompt = (
+        "הפרופיל המקומי הקיים במכשיר (לפני ההודעה החדשה):\n"
+        f"<current_profile>\nתמצית: {safe_summary}\nטענות קודמות:\n{facts_block}\n</current_profile>\n\n"
+        f"רמת סיכון שזוהתה להודעה החדשה: {request.risk_level}\n"
+        f"דפוסים שזוהו להודעה החדשה: {patterns_text}\n\n"
+        "ההודעה החדשה שהתקבלה מהצד השני (לעיבוד רגעי בלבד, אין לצטט מילה-במילה):\n"
+        f"<new_message>\n{safe_message}\n</new_message>"
+    )
+
+    ai_output = await _call_openai_structured(
+        messages=[
+            {"role": "system", "content": SUMMARY_UPDATE_SYSTEM_PROMPT},
+            {"role": "user", "content": user_prompt},
+        ],
+        response_schema=SummaryUpdateResponse,
+        timeout_seconds=SUMMARY_TIMEOUT_SECONDS,
+        temperature=0.0,
+    )
+
+    if ai_output is None:
+        return build_fallback_summary_update(request)
+
+    return normalize_summary_update(ai_output, request)

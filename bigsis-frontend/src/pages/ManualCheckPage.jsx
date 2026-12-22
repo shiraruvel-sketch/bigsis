@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Sparkles, Upload, X } from "lucide-react";
-import { ALLOWED_IMAGE_TYPES, analyzeImage, analyzeMessage, validateImageFile } from "../api/bigsisApi";
+import { ALLOWED_IMAGE_TYPES, analyzeImage, analyzeMessage, updateConversationSummary, validateImageFile } from "../api/bigsisApi";
+import { buildContactSummaryContext } from "../services/storage";
 import ExplanationCard from "../components/ExplanationCard";
 import { BackButton, Button, Card, ErrorNotice, INPUT_CLASS, ScreenHeader } from "../components/ui";
 import { useAppData } from "../context/AppDataContext";
@@ -14,7 +15,7 @@ const EXAMPLES = [
 
 export default function ManualCheckPage() {
   const { params } = useRouter();
-  const { contacts, applyRiskResult } = useAppData();
+  const { contacts, applyRiskResult, applySummaryUpdate } = useAppData();
   const contact = contacts.find((c) => c.id === params.contact);
 
   const [mode, setMode] = useState("text");
@@ -61,15 +62,34 @@ export default function ManualCheckPage() {
 
     setLoading(true);
     try {
+      const summaryContext = buildContactSummaryContext(contact);
       const res =
         mode === "text"
-          ? await analyzeMessage({ sender: sender.trim() || "בדיקה ידנית", message: text.trim(), recent_messages: [] })
+          ? await analyzeMessage({
+              sender: sender.trim() || "בדיקה ידנית",
+              message: text.trim(),
+              recent_messages: [],
+              conversation_summary: summaryContext,
+            })
           : await analyzeImage(file);
       setResult(res);
       const at = new Date().toISOString();
       const quote = mode === "text" ? text.trim() : "";
       setChecked({ quote, at });
-      if (contact) applyRiskResult(contact.id, res, { quote, at });
+      if (contact) {
+        applyRiskResult(contact.id, res, { quote, at });
+        if (mode === "text") {
+          updateConversationSummary({
+            current_summary: contact.conversation_summary || "",
+            claimed_facts: contact.claimed_facts || [],
+            message: text.trim(),
+            detected_patterns: res.is_risky ? res.detected_patterns : [],
+            risk_level: res.is_risky ? res.risk_level : "none",
+          }).then((summaryRes) => {
+            if (summaryRes?.updated) applySummaryUpdate(contact.id, summaryRes, { at });
+          });
+        }
+      }
     } catch (err) {
       setError(err.message);
     } finally {

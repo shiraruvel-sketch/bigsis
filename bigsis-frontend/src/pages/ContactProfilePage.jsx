@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Clock, FileSearch, FileText, Lock, Pause, Phone, Play, RefreshCw, ThumbsUp, UserPlus, X } from "lucide-react";
+import { ChevronLeft, Clock, FileSearch, FileText, Lock, Pause, Phone, Play, RefreshCw, Sparkles, ThumbsUp, Trash2, UserPlus, X } from "lucide-react";
 import ContactSummaryModal from "../components/ContactSummaryModal";
 import PlatformPicker, { AppBadge, cleanHandles } from "../components/PlatformPicker";
 import { formatStamp } from "../components/reportFormat";
@@ -12,7 +12,7 @@ import { platformLabel, platformLabels, platformMeta } from "../services/platfor
 import { daysLeft } from "../services/storage";
 
 export default function ContactProfilePage({ id }) {
-  const { contacts, removeContact, updateContact, promoteContact, markContactSafe } = useAppData();
+  const { contacts, removeContact, updateContact, promoteContact, markContactSafe, clearContactSummary } = useAppData();
   const { navigate, params } = useRouter();
   const { showToast, openAuthority, generateReport, isGeneratingReport } = useUi();
   const contact = contacts.find((c) => c.id === id && c.status !== "ignored");
@@ -103,6 +103,59 @@ export default function ContactProfilePage({ id }) {
           <div className="text-xs text-[#6B6584] mt-0.5">{risk.subtitle}</div>
         </div>
       </div>
+
+      <Card className="rounded-[26px] p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-extrabold text-base text-[#1E1B3A] flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-[#5B3FD1]" />
+            <span>תמצית פרופיל מקומית</span>
+          </h3>
+          {(contact.conversation_summary || (contact.claimed_facts?.length > 0)) && (
+            <button
+              type="button"
+              onClick={() => {
+                clearContactSummary(contact.id);
+                showToast("התמצית המקומית אופסה");
+              }}
+              className="text-[11px] font-bold text-[#7D7696] hover:text-[#BE123C] flex items-center gap-1 transition"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>איפוס</span>
+            </button>
+          )}
+        </div>
+        {contact.conversation_summary || (contact.claimed_facts?.length > 0) ? (
+          <div className="space-y-2.5">
+            {contact.conversation_summary && (
+              <p className="text-sm text-[#35304D] leading-relaxed">{contact.conversation_summary}</p>
+            )}
+            {contact.claimed_facts?.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {contact.claimed_facts.map((fact) => (
+                  <span
+                    key={fact}
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      fact.startsWith("סתירה")
+                        ? "bg-[#FCE7F3] text-[#9D174D] border border-[#F9A8D4]"
+                        : "bg-[#F4F0FC] text-[#3B2F7E] border border-[#E5DDF7]"
+                    }`}
+                  >
+                    {fact}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-[#6B6584] leading-relaxed">
+            עדיין לא נאספו פרטים מוצהרים בשיחה הזו. כשייאספו עובדות (כמו גיל או אזור), הן יופיעו כאן לזיהוי סתירות ודפוסים מתמשכים.
+          </p>
+        )}
+        <p className="text-[11px] text-[#7D7696] flex items-center gap-1">
+          <Lock className="w-3 h-3 flex-shrink-0" />
+          <span>נשמר בארגז החול המקומי בלבד · ללא תוכן הודעות</span>
+        </p>
+      </Card>
 
       <Card className="rounded-[26px] p-5">
         <h3 className="font-extrabold text-base text-[#1E1B3A] mb-3">התראות אחרונות</h3>

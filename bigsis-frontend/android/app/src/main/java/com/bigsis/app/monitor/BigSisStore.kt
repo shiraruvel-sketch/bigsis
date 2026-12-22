@@ -19,6 +19,7 @@ object BigSisStore {
     private const val KEY_STATE = "state"
     private const val KEY_EVENTS = "risk_events"
     private const val KEY_CONTACT_EVENTS = "contact_events"
+    private const val KEY_SUMMARIES = "conversation_summaries"
     private const val MAX_EVENTS = 100
     private const val DAY_MS = 24L * 60 * 60 * 1000
     const val DEFAULT_TRIAL_DAYS = 5
@@ -39,6 +40,9 @@ object BigSisStore {
         val handles: Map<String, String> = emptyMap(),
         val status: String = "monitored",
         val trialEndsAt: Long = 0L,
+        val conversationSummary: String = "",
+        val claimedFacts: List<String> = emptyList(),
+        val summaryUpdatedAt: Long = 0L,
     ) {
         fun isActive(now: Long): Boolean =
             !paused && (status == "monitored" || (status == "trial" && trialEndsAt > now))
@@ -47,6 +51,24 @@ object BigSisStore {
     }
 
     data class EmergencyContact(val name: String, val phone: String, val relation: String)
+
+    /** Privacy-safe per-conversation factual profile kept only in the app's private sandbox. */
+    data class ConversationMemory(
+        val summary: String = "",
+        val claimedFacts: List<String> = emptyList(),
+        val updatedAt: Long = 0L,
+    ) {
+        fun formatForPrompt(): String {
+            val s = summary.trim().take(280)
+            val facts = claimedFacts.map { it.trim().take(80) }.filter { it.isNotEmpty() }.take(6)
+            if (s.isEmpty() && facts.isEmpty()) return ""
+            if (s.isNotEmpty() && facts.isNotEmpty()) {
+                val missing = facts.filter { !s.contains(it) }
+                return if (missing.isNotEmpty()) "$s (${missing.joinToString(" · ")})".take(340) else s
+            }
+            return s.ifEmpty { facts.joinToString(" · ").take(340) }
+        }
+    }
 
     data class State(
         val synced: Boolean,
@@ -75,7 +97,95 @@ object BigSisStore {
         val parsed = parse(json)
         prefs(ctx).edit().putString(KEY_STATE, json.toString()).apply()
         cached = parsed
+        reconcileSyncedMemories(ctx, parsed.contacts)
         return parsed
+    }
+
+    /**
+     * Reads the latest local sandbox memory for a conversation:
+     * prefers the background sandbox override if newer than the synced UI state.
+     */
+    @Synchronized
+    fun getMemory(ctx: Context, contactId: String): ConversationMemory {
+        val syncedContact = state(ctx).contacts.firstOrNull { it.id == contactId }
+        val syncedMem = if (syncedContact != null) {
+            ConversationMemory(
+                summary = syncedContact.conversationSummary,
+                claimedFacts = syncedContact.claimedFacts,
+                updatedAt = syncedContact.summaryUpdatedAt,
+            )
+        } else {
+            ConversationMemory()
+        }
+        val map = runCatching { JSONObject(prefs(ctx).getString(KEY_SUMMARIES, "{}")) }.getOrDefault(JSONObject())
+        val localObj = map.optJSONObject(contactId) ?: return syncedMem
+        val localMem = ConversationMemory(
+            summary = localObj.optString("conversation_summary").trim(),
+            claimedFacts = localObj.optJSONArray("claimed_facts").strings().take(6),
+            updatedAt = localObj.optLong("updatedAt", 0L),
+        )
+        return if (localMem.updatedAt >= syncedMem.updatedAt) localMem else syncedMem
+    }
+
+    /**
+     * Saves a compact, privacy-safe factual profile summary in the app's private sandbox
+     * and queues a sync event so the React UI updates automatically on next open.
+     */
+    @Synchronized
+    fun saveMemory(
+        ctx: Context,
+        contactId: String,
+        summary: String,
+        claimedFacts: List<String>,
+        at: Long = System.currentTimeMillis(),
+    ) {
+        val cleanSummary = summary.trim().take(280)
+        val cleanFacts = claimedFacts.map { it.trim().take(80) }.filter { it.isNotEmpty() }.distinct().take(6)
+        val map = runCatching { JSONObject(prefs(ctx).getString(KEY_SUMMARIES, "{}")) }.getOrDefault(JSONObject())
+        map.put(
+            contactId,
+            JSONObject()
+                .put("conversation_summary", cleanSummary)
+                .put("claimed_facts", JSONArray(cleanFacts))
+                .put("updatedAt", at),
+        )
+        prefs(ctx).edit().putString(KEY_SUMMARIES, map.toString()).apply()
+        addContactEvent(
+            ctx,
+            JSONObject()
+                .put("type", "summary")
+                .put("contactId", contactId)
+                .put("conversation_summary", cleanSummary)
+                .put("claimed_facts", JSONArray(cleanFacts))
+                .put("at", at),
+        )
+    }
+
+    /** Keeps sandbox summaries aligned when the user clears or resets a summary from the UI. */
+    @Synchronized
+    private fun reconcileSyncedMemories(ctx: Context, contacts: List<MonitoredContact>) {
+        val raw = prefs(ctx).getString(KEY_SUMMARIES, null) ?: return
+        val map = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        var dirty = false
+        for (c in contacts) {
+            val local = map.optJSONObject(c.id) ?: continue
+            val localAt = local.optLong("updatedAt", 0L)
+            if (c.summaryUpdatedAt >= localAt) {
+                if (c.conversationSummary.isEmpty() && c.claimedFacts.isEmpty()) {
+                    map.remove(c.id)
+                } else {
+                    map.put(
+                        c.id,
+                        JSONObject()
+                            .put("conversation_summary", c.conversationSummary)
+                            .put("claimed_facts", JSONArray(c.claimedFacts))
+                            .put("updatedAt", c.summaryUpdatedAt),
+                    )
+                }
+                dirty = true
+            }
+        }
+        if (dirty) prefs(ctx).edit().putString(KEY_SUMMARIES, map.toString()).apply()
     }
 
     /** Used by the "turn off" action on the persistent notification. */
@@ -207,6 +317,9 @@ object BigSisStore {
                     } ?: emptyMap(),
                     status = c.optString("status").ifEmpty { "monitored" },
                     trialEndsAt = c.optLong("trialEndsAt", 0L),
+                    conversationSummary = c.optString("conversation_summary").trim().take(280),
+                    claimedFacts = c.optJSONArray("claimed_facts").strings().take(6),
+                    summaryUpdatedAt = c.optLong("summaryUpdatedAt", 0L),
                 )
             }
         }
