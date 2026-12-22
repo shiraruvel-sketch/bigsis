@@ -3,12 +3,13 @@
  * Base URL: Settings override → VITE_API_URL → http://localhost:8000 (see services/apiConfig.js).
  */
 import { getApiUrl, isDemoMode } from "../services/apiConfig";
-import { demoAnalyzeImage, demoAnalyzeMessage, demoGenerateReport } from "./demoAnalysis";
+import { demoAnalyzeImage, demoAnalyzeMessage, demoGenerateReport, demoUpdateSummary } from "./demoAnalysis";
 
 export const LIVE_TIMEOUT_MS = 8000; // live chat (fail-open). Same as the Android app: risky replies take 3–5 s
 export const MANUAL_TIMEOUT_MS = 10000; // manual check
 export const REPORT_TIMEOUT_MS = 20000; // evidence report
 export const HEALTH_TIMEOUT_MS = 4000;
+export const SUMMARY_TIMEOUT_MS = 7000; // background local profile update (fail-open)
 
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 export const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -98,12 +99,18 @@ export function getHealth() {
  *              with `_failedOpen: true` so the simulator can show a subtle status.
  * mode "manual": 10s timeout, throws BigSisApiError with a gentle Hebrew message.
  */
-export async function analyzeMessage({ sender, message, recent_messages = [] }, { mode = "manual" } = {}) {
+export async function analyzeMessage(
+  { sender, message, recent_messages = [], conversation_summary = "" },
+  { mode = "manual" } = {}
+) {
   const payload = {
     sender: sender || "בדיקה ידנית",
     message,
     recent_messages: recent_messages.slice(-3),
   };
+  if (conversation_summary && String(conversation_summary).trim()) {
+    payload.conversation_summary = String(conversation_summary).trim().slice(0, 350);
+  }
   if (isDemoMode()) return normalizeAnalysis(await demoAnalyzeMessage(payload));
   if (mode === "live") {
     try {
@@ -148,4 +155,39 @@ export async function generateReport({ sender, platform, messages, detected_patt
   if (notes && notes.trim()) payload.notes = notes.trim();
   if (isDemoMode()) return demoGenerateReport(payload);
   return request("/generate-report", { method: "POST", ...json(payload), timeoutMs: REPORT_TIMEOUT_MS });
+}
+
+/**
+ * POST /update-summary (background, fail-open).
+ * Updates the compact on-device sandbox profile without storing raw message text.
+ */
+export async function updateConversationSummary({
+  current_summary = "",
+  claimed_facts = [],
+  message = "",
+  detected_patterns = [],
+  risk_level = "none",
+}) {
+  if (!String(message || "").trim()) return null;
+  const payload = {
+    current_summary: String(current_summary || "").slice(0, 300),
+    claimed_facts: Array.isArray(claimed_facts) ? claimed_facts.slice(0, 6).map(String) : [],
+    message: String(message).slice(0, 1500),
+    detected_patterns: Array.isArray(detected_patterns) ? detected_patterns.slice(0, 3).map(String) : [],
+    risk_level: ["none", "medium", "high"].includes(risk_level) ? risk_level : "none",
+  };
+  try {
+    const data = isDemoMode()
+      ? await demoUpdateSummary(payload)
+      : await request("/update-summary", { method: "POST", ...json(payload), timeoutMs: SUMMARY_TIMEOUT_MS });
+    return {
+      updated: Boolean(data?.updated),
+      conversation_summary: String(data?.conversation_summary || "").trim().slice(0, 280),
+      claimed_facts: Array.isArray(data?.claimed_facts) ? data.claimed_facts.map(String).filter(Boolean).slice(0, 6) : [],
+      contradiction_detected: Boolean(data?.contradiction_detected),
+      contradiction_note: String(data?.contradiction_note || "").trim().slice(0, 140),
+    };
+  } catch {
+    return null; // fail-open: background summary never blocks or errors the chat
+  }
 }

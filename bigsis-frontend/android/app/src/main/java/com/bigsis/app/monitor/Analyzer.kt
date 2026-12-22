@@ -57,25 +57,55 @@ data class AnalysisResult(
  * needs ~30–60 s to wake up. A 3 s cut-off would silently drop most real alerts, so the first
  * attempt waits LIVE_TIMEOUT_MS and a single retry waits COLD_START_TIMEOUT_MS.
  */
+/** Compact privacy-safe profile summary returned by POST /update-summary. */
+data class SummaryUpdateResult(
+    val updated: Boolean,
+    val conversationSummary: String,
+    val claimedFacts: List<String>,
+    val contradictionDetected: Boolean,
+    val contradictionNote: String,
+) {
+    companion object {
+        fun fromJson(o: JSONObject): SummaryUpdateResult {
+            val facts = o.optJSONArray("claimed_facts")?.let { a ->
+                (0 until a.length()).mapNotNull { a.optString(it).trim().takeIf { s -> s.isNotEmpty() } }.take(6)
+            } ?: emptyList()
+            return SummaryUpdateResult(
+                updated = o.optBoolean("updated", false),
+                conversationSummary = o.optString("conversation_summary").trim().take(280),
+                claimedFacts = facts,
+                contradictionDetected = o.optBoolean("contradiction_detected", false),
+                contradictionNote = o.optString("contradiction_note").trim().take(140),
+            )
+        }
+    }
+}
+
 object Analyzer {
     private const val TAG = "BigSisAnalyzer"
     const val LIVE_TIMEOUT_MS = 20_000
     const val COLD_START_TIMEOUT_MS = 45_000
+    const val SUMMARY_TIMEOUT_MS = 12_000
 
     private val executor = Executors.newSingleThreadExecutor()
+    private val summaryExecutor = Executors.newSingleThreadExecutor()
 
     fun analyze(
         apiUrl: String,
         sender: String,
         message: String,
         recent: List<String>,
+        conversationSummary: String = "",
         onResult: (AnalysisResult) -> Unit,
     ) {
-        val body = JSONObject()
+        val payload = JSONObject()
             .put("sender", sender)
             .put("message", message)
             .put("recent_messages", JSONArray(recent.takeLast(3)))
-            .toString()
+        if (conversationSummary.isNotBlank()) {
+            payload.put("conversation_summary", conversationSummary.trim().take(350))
+        }
+        val body = payload.toString()
         executor.execute {
             val raw = post("$apiUrl/analyze", body, LIVE_TIMEOUT_MS)
                 ?: post("$apiUrl/analyze", body, COLD_START_TIMEOUT_MS)
@@ -84,6 +114,35 @@ object Analyzer {
                 .onFailure { Log.w(TAG, "json parse failed: ${it.javaClass.simpleName}") }
                 .getOrNull() ?: return@execute
             Log.d(TAG, "parsed result: isRisky=${result.isRisky}, riskLevel=${result.riskLevel}")
+            onResult(result)
+        }
+    }
+
+    /**
+     * Background update of the local per-conversation sandbox profile (POST /update-summary).
+     * Runs on a separate thread so it never delays real-time /analyze alerts. Fail-open on errors.
+     */
+    fun updateSummary(
+        apiUrl: String,
+        currentSummary: String,
+        claimedFacts: List<String>,
+        message: String,
+        detectedPatterns: List<String>,
+        riskLevel: String,
+        onResult: (SummaryUpdateResult) -> Unit,
+    ) {
+        val body = JSONObject()
+            .put("current_summary", currentSummary.trim().take(300))
+            .put("claimed_facts", JSONArray(claimedFacts.take(6)))
+            .put("message", message.take(1500))
+            .put("detected_patterns", JSONArray(detectedPatterns.take(3)))
+            .put("risk_level", riskLevel.takeIf { it in setOf("none", "medium", "high") } ?: "none")
+            .toString()
+        summaryExecutor.execute {
+            val raw = post("$apiUrl/update-summary", body, SUMMARY_TIMEOUT_MS) ?: return@execute
+            val result = runCatching { SummaryUpdateResult.fromJson(JSONObject(raw)) }
+                .onFailure { Log.w(TAG, "summary json parse failed: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: return@execute
             onResult(result)
         }
     }

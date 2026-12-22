@@ -24,6 +24,13 @@ class MessagePayload(BaseModel):
         default_factory=list,
         description="2-3 הודעות קודמות מהשיחה לצורך הקשר וזיהוי הסלמה או סתירות בלבד.",
     )
+    conversation_summary: Optional[str] = Field(
+        default=None,
+        description=(
+            "תמצית פרופיל מקומית קצרה מהמכשיר (טענות עבר ודפוסים, ללא ציטוטים גולמיים) "
+            "לזיהוי סתירות והסלמה הדרגתית בלבד. לא נשמרת בשרת."
+        ),
+    )
 
 
 class AnalyzeResponse(BaseModel):
@@ -183,3 +190,53 @@ class HealthResponse(BaseModel):
     ai_provider: str
     ai_configured: bool
     models: List[str]
+
+
+class SummaryUpdateRequest(BaseModel):
+    """קלט לעדכון תמצית פרופיל מקומית (Sandbox במכשיר בלבד — ללא שמירה בשרת)."""
+
+    current_summary: Optional[str] = Field(
+        default="",
+        description="התמצית המקומית הקודמת שנשמרה במכשיר עבור השיחה (אופציונלי).",
+    )
+    claimed_facts: List[str] = Field(
+        default_factory=list,
+        description="רשימת עובדות/טענות קצרות שנאספו קודם על השולח (עד 6 פריטים).",
+    )
+    message: str = Field(
+        ...,
+        description="ההודעה החדשה שהתקבלה בשיחה (לעיבוד רגעי בלבד; לעולם לא נשמרת).",
+    )
+    detected_patterns: List[str] = Field(
+        default_factory=list,
+        description="דפוסי סיכון שזוהו בהודעה זו (אם היו).",
+    )
+    risk_level: RiskLevel = Field(
+        default="none",
+        description="רמת הסיכון שזוהתה בהודעה זו.",
+    )
+
+
+class SummaryUpdateResponse(BaseModel):
+    """פלט תמצית פרופיל קצרה, עובדתית ונטולת ציטוטים גולמיים לשמירה מקומית במכשיר."""
+
+    updated: bool = Field(
+        ...,
+        description="האם נוספו פרטים, דפוסים או סתירה חדשים לעומת התמצית הקודמת.",
+    )
+    conversation_summary: str = Field(
+        ...,
+        description="תמצית קצרה ועובדתית של הצד השני בשיחה (1-2 משפטים, עד 280 תווים, ללא ציטוטים גולמיים או פרטים מזהים).",
+    )
+    claimed_facts: List[str] = Field(
+        default_factory=list,
+        description="רשימה תמציתית של עד 6 טענות/עובדות מוצהרות של הצד השני (למשל 'טוען שהוא בן 15').",
+    )
+    contradiction_detected: bool = Field(
+        default=False,
+        description="האם ההודעה החדשה סותרת טענה קודמת שמופיעה בתמצית.",
+    )
+    contradiction_note: str = Field(
+        default="",
+        description="תיאור קצר של הסתירה אם זוהתה (למשל 'טען קודם שהוא בן 15, וכעת מציין נהיגה ומכללה'); אחרת מחרוזת ריקה.",
+    )

@@ -32,6 +32,7 @@ OPENAI_MODELS: List[str] = [m.strip() for m in _raw_models.split(",") if m.strip
 REQUEST_TIMEOUT_SECONDS = float(os.environ.get("REQUEST_TIMEOUT_SECONDS", "8.0"))
 IMAGE_TIMEOUT_SECONDS = float(os.environ.get("IMAGE_TIMEOUT_SECONDS", "15.0"))
 REPORT_TIMEOUT_SECONDS = float(os.environ.get("REPORT_TIMEOUT_SECONDS", "12.0"))
+SUMMARY_TIMEOUT_SECONDS = float(os.environ.get("SUMMARY_TIMEOUT_SECONDS", "6.0"))
 
 # מגבלת גודל תמונה בהעלאה ידנית: 8MB להגנה על זיכרון השרת (RAM)
 MAX_IMAGE_BYTES = 8 * 1024 * 1024

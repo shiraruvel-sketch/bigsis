@@ -50,12 +50,52 @@ function explain(s) {
   };
 }
 
-export function analyzeTextLocally(message) {
+const AGE_RE = /(?:בן|בת)\s+(\d{1,2})(?!\d)/g;
+const ADULT_CUE_RE = /(נוהג|נוהגת|באוטו שלי|ברכב שלי|הרכב שלי|במכללה|מהמכללה|באוניברסיטה|בצבא|בבסיס|במילואים)/;
+const CITY_RE = /(?:גר|גרה)\s+(?:ב|מ)(תל אביב|ירושלים|חיפה|ראשון לציון|פתח תקווה|אשדוד|נתניה|באר שבע|מודיעין|צפון|דרום|מרכז)/;
+
+function extractAges(text) {
+  const out = [];
+  for (const m of String(text || "").matchAll(AGE_RE)) {
+    const n = Number(m[1]);
+    if (n >= 8 && n <= 99 && !out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+function detectLocalContradiction(summary, message) {
+  const priorAges = extractAges(summary);
+  if (!priorAges.length) return "";
+  const currentAges = extractAges(message);
+  if (currentAges.length && Math.abs(currentAges[0] - priorAges[0]) >= 2) {
+    return `קודם צוין גיל ${priorAges[0]}, וכעת מצוין גיל ${currentAges[0]}`;
+  }
+  if (Math.min(...priorAges) <= 16 && ADULT_CUE_RE.test(String(message || ""))) {
+    return `קודם צוין גיל ${Math.min(...priorAges)}, וכעת מוזכרת נהיגה או מסגרת בוגרת`;
+  }
+  return "";
+}
+
+export function analyzeTextLocally(message, conversation_summary = "") {
   const text = String(message || "").toLowerCase();
   const signals = new Set(RULES.filter((r) => r.keywords.some((k) => text.includes(k))).map((r) => r.signal));
   const high = signals.has("threat") || signals.has("photoRequest") || (signals.has("secrecy") && signals.has("platformSwitch"));
   const level = high ? "high" : signals.size ? "medium" : "none";
-  if (level === "none") return { ...SAFE };
+  if (level === "none") {
+    const contradiction = detectLocalContradiction(conversation_summary, message);
+    if (contradiction) {
+      return {
+        is_risky: true,
+        risk_level: "medium",
+        title: "סתירה בסיפור השולח",
+        xray_explanation: `לפי התמצית שנשמרה במכשיר שלך, ${contradiction}. אי-עקביות בפרטים אישיים היא סימן אזהרה שכדאי לעצור לגביו לפני שנותנים אמון. הבחירה והקצב בידיים שלך.`,
+        detected_patterns: ["סתירה בפרטים אישיים"],
+        suggested_replies: ["הפרטים שלך לא מסתדרים לי", "אני מעדיפה לעצור כאן", "אני לא משתפת פרטים אישיים"],
+        suggest_documentation: false,
+      };
+    }
+    return { ...SAFE };
+  }
   return {
     is_risky: true,
     risk_level: level,
@@ -66,9 +106,39 @@ export function analyzeTextLocally(message) {
   };
 }
 
-export async function demoAnalyzeMessage({ message }) {
+export async function demoAnalyzeMessage({ message, conversation_summary = "" }) {
   await delay(550);
-  return analyzeTextLocally(message);
+  return analyzeTextLocally(message, conversation_summary);
+}
+
+export async function demoUpdateSummary({
+  current_summary = "",
+  claimed_facts = [],
+  message = "",
+  detected_patterns = [],
+}) {
+  await delay(250);
+  const existing = Array.isArray(claimed_facts) ? claimed_facts.filter(Boolean).slice(0, 6) : [];
+  const added = [];
+  extractAges(message).forEach((age) => added.push(`טוען שהוא בן ${age}`));
+  const city = String(message || "").match(CITY_RE);
+  if (city) added.push(`אומר שגר באזור ${city[1]}`);
+  if (ADULT_CUE_RE.test(String(message || ""))) added.push("מציין נהיגה או מסגרת בוגרת");
+  (detected_patterns || []).forEach((p) => {
+    if (p && String(p).trim()) added.push(String(p).trim().slice(0, 80));
+  });
+  const combinedPrev = [current_summary, ...existing].join(" ");
+  const contradictionNote = detectLocalContradiction(combinedPrev, message);
+  if (contradictionNote) added.push(`סתירה: ${contradictionNote}`.slice(0, 80));
+  const merged = [...new Set([...existing, ...added])].slice(0, 6);
+  const updated = added.length > 0 || Boolean(contradictionNote);
+  return {
+    updated,
+    conversation_summary: updated ? `${merged.slice(0, 4).join(". ")}.`.slice(0, 280) : String(current_summary || ""),
+    claimed_facts: merged,
+    contradiction_detected: Boolean(contradictionNote),
+    contradiction_note: contradictionNote,
+  };
 }
 
 export async function demoAnalyzeImage() {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, RefreshCw, Send, Sparkles } from "lucide-react";
-import { analyzeMessage } from "../api/bigsisApi";
+import { analyzeMessage, updateConversationSummary } from "../api/bigsisApi";
+import { buildContactSummaryContext } from "../services/storage";
 import ExplanationCard from "../components/ExplanationCard";
 import FloatingBubble from "../components/FloatingBubble";
 import { useAppData } from "../context/AppDataContext";
@@ -13,14 +14,15 @@ const FALLBACK_SENDER = "דניאל_15";
 
 /** Escalating demo script; each phrase is also caught by the backend's offline fallback. */
 const SCRIPT = [
+  "היי! אני דניאל, בן 15 מתל אביב, כיף להכיר",
+  "אני נוסע עכשיו באוטו שלי מהמכללה, בואי נדבר",
   "בואי נעבור לטלגרם. ואל תספרי לאף אחד, זה יהיה הסוד שלנו",
   "את נראית בוגרת לגילך, באמת. אף אחת לא מבינה אותי כמוך",
   "תשלחי לי תמונה שלך, רק לי. אני מבטיח למחוק מיד",
-  "אם תספרי למישהו אני אהיה ממש עצוב... חשבתי שאת שונה",
 ];
 
 export default function ChatSimulatorPage() {
-  const { contacts, settings, applyRiskResult } = useAppData();
+  const { contacts, settings, applyRiskResult, applySummaryUpdate } = useAppData();
   const { params, back } = useRouter();
   const { chat, chatApi } = useUi();
   const contact =
@@ -55,17 +57,35 @@ export default function ChatSimulatorPage() {
     if (!protectionOn) return;
 
     const reqId = ++latest.current;
+    const summaryContext = buildContactSummaryContext(contact);
     setAnalyzing(true);
-    const res = await analyzeMessage({ sender: senderName, message: text, recent_messages: recent }, { mode: "live" });
+    const res = await analyzeMessage(
+      { sender: senderName, message: text, recent_messages: recent, conversation_summary: summaryContext },
+      { mode: "live" }
+    );
     if (reqId === latest.current) setAnalyzing(false);
     if (res._failedOpen) chatApi.setStatus(id, "skipped"); // fail-open: chat continues, no alert
-    if (!res.is_risky) return;
 
     const at = new Date().toISOString();
-    if (contact) applyRiskResult(contact.id, res, { quote: text, platform: platformKey, at });
-    if (reqId === latest.current) {
-      chatApi.raiseAlert({ ...res, quote: text, at });
-      if (settings.notifications) notifyRisk(`האחות הגדולה · ${res.title}`, "לחצי כדי לראות למה ומה אפשר לעשות");
+    if (res.is_risky) {
+      if (contact) applyRiskResult(contact.id, res, { quote: text, platform: platformKey, at });
+      if (reqId === latest.current) {
+        chatApi.raiseAlert({ ...res, quote: text, at });
+        if (settings.notifications) notifyRisk(`האחות הגדולה · ${res.title}`, "לחצי כדי לראות למה ומה אפשר לעשות");
+      }
+    }
+
+    // Background update of the local sandbox profile (never blocks real-time alerts).
+    if (contact && !res._failedOpen) {
+      updateConversationSummary({
+        current_summary: contact.conversation_summary || "",
+        claimed_facts: contact.claimed_facts || [],
+        message: text,
+        detected_patterns: res.is_risky ? res.detected_patterns : [],
+        risk_level: res.is_risky ? res.risk_level : "none",
+      }).then((summaryRes) => {
+        if (summaryRes?.updated) applySummaryUpdate(contact.id, summaryRes, { at });
+      });
     }
   };
 
@@ -124,6 +144,21 @@ export default function ChatSimulatorPage() {
 
       <div className="flex-1 min-h-0 bg-[#F5F2FA] px-4 py-4 overflow-y-auto scroll-thin space-y-2.5">
         <p className="text-center text-[10px] text-[#8E88A6]">ההודעות כאן נשמרות רק בזיכרון ונמחקות כשסוגרים את האפליקציה</p>
+        {(contact?.conversation_summary || (contact?.claimed_facts?.length > 0)) && (
+          <div className="bg-white/90 border border-[#E5DDF7] rounded-2xl px-3 py-2 text-[11px] text-[#3B2F7E] space-y-1 shadow-xs">
+            <div className="font-bold text-[10px] text-[#5B3FD1]">תמצית פרופיל מקומית (Sandbox בלבד):</div>
+            {contact.conversation_summary && <div className="leading-snug">{contact.conversation_summary}</div>}
+            {contact.claimed_facts?.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {contact.claimed_facts.map((fact) => (
+                  <span key={fact} className="px-2 py-0.5 rounded-full bg-[#F4F0FC] text-[#4F3FA3] text-[10px] font-semibold">
+                    {fact}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {chat.messages.map((m) => {
           const mine = m.from === "me";
           return (

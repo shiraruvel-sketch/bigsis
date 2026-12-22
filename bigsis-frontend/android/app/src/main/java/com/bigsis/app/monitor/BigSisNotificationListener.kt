@@ -80,8 +80,15 @@ class BigSisNotificationListener : NotificationListenerService() {
 
             val recent = ConversationBuffer.recentTexts(contact.id, 3)
             ConversationBuffer.add(contact.id, CapturedMessage(msg.sender, msg.text, msg.timestamp, platform))
+            val memory = BigSisStore.getMemory(applicationContext, contact.id)
 
-            Analyzer.analyze(state.apiUrl, contact.name, msg.text, recent) { result ->
+            Analyzer.analyze(
+                apiUrl = state.apiUrl,
+                sender = contact.name,
+                message = msg.text,
+                recent = recent,
+                conversationSummary = memory.formatForPrompt(),
+            ) { result ->
                 if (result.isRisky) {
                     AlertCenter.onRisk(
                         applicationContext,
@@ -90,6 +97,24 @@ class BigSisNotificationListener : NotificationListenerService() {
                             quote = msg.text, onTrial = contact.status == "trial", openChat = openChat,
                         ),
                     )
+                }
+                Analyzer.updateSummary(
+                    apiUrl = state.apiUrl,
+                    currentSummary = memory.summary,
+                    claimedFacts = memory.claimedFacts,
+                    message = msg.text,
+                    detectedPatterns = if (result.isRisky) result.patterns else emptyList(),
+                    riskLevel = if (result.isRisky) result.riskLevel else "none",
+                ) { summaryRes ->
+                    if (summaryRes.updated) {
+                        BigSisStore.saveMemory(
+                            applicationContext,
+                            contact.id,
+                            summaryRes.conversationSummary,
+                            summaryRes.claimedFacts,
+                        )
+                        main.post { BigSisPlugin.notifyRiskEventsAvailable() }
+                    }
                 }
             }
         }

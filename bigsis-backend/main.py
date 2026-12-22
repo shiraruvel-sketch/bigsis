@@ -1,4 +1,4 @@
-﻿"""
+"""
 נקודת הכניסה הראשית של BigSis AI Backend (FastAPI).
 קובץ רזה שמחבר את הגדרות ה-CORS ואת נתיבי ה-API אל שכבת השירות בתיקיית app/.
 """
@@ -13,6 +13,7 @@ from app.ai_service import (
     analyze_text_message,
     generate_105_report,
     is_ai_configured,
+    update_conversation_summary,
 )
 from app.config import (
     APP_DESCRIPTION,
@@ -28,6 +29,8 @@ from app.schemas import (
     MessagePayload,
     ReportRequest,
     ReportResponse,
+    SummaryUpdateRequest,
+    SummaryUpdateResponse,
 )
 
 # הגדרת לוגים בסיסית לשרת (ללא תיעוד תוכן הודעות — Zero-PII)
@@ -117,3 +120,9 @@ async def analyze_image(file: UploadFile = File(...)) -> AnalyzeResponse:
 async def generate_report(request: ReportRequest) -> ReportResponse:
     """מפיק דוח ראיות מסודר לפנייה למוקד 105 או לשיתוף עם מבוגר אחראי."""
     return await generate_105_report(request)
+
+
+@app.post("/update-summary", response_model=SummaryUpdateResponse)
+async def update_summary(request: SummaryUpdateRequest) -> SummaryUpdateResponse:
+    """מעדכן תמצית פרופיל קצרה ולא-מזהה לשיחה לשמירה בארגז החול המקומי במכשיר בלבד (Stateless)."""
+    return await update_conversation_summary(request)

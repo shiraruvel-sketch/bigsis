@@ -1,6 +1,7 @@
 /**
  * Local persistence layer (localStorage today, Capacitor Preferences later).
  * Privacy by design: only contacts, risk summaries (risk_level + detected_patterns),
+ * compact factual profile summaries (conversation_summary + claimed_facts),
  * emergency contacts and settings are stored. Raw chat text is NEVER stored.
  */
 import { PLATFORM_KEYS, toPlatformKey } from "./platforms";
@@ -118,6 +119,12 @@ export function sanitizeContact(c) {
       .map(sanitizeIncident)
       .sort((a, b) => b.at.localeCompare(a.at))
       .slice(0, MAX_INCIDENTS),
+    conversation_summary: str(c.conversation_summary, 300),
+    claimed_facts: strList(c.claimed_facts, 90, 6),
+    summaryUpdatedAt:
+      c.summaryUpdatedAt && !Number.isNaN(new Date(c.summaryUpdatedAt).getTime())
+        ? new Date(c.summaryUpdatedAt).toISOString()
+        : null,
     createdAt: c.createdAt || c.updatedAt || new Date().toISOString(),
     updatedAt: c.updatedAt || new Date().toISOString(),
   };
@@ -149,4 +156,17 @@ export function sanitizeEmergencyContact(e) {
     phone: String(e.phone || "").trim().slice(0, 20),
     relation: String(e.relation || "חברה טובה").slice(0, 20),
   };
+}
+
+/** Builds a compact, privacy-safe sender profile string to pass to POST /analyze. */
+export function buildContactSummaryContext(contact) {
+  if (!contact) return "";
+  const summary = str(contact.conversation_summary, 280);
+  const facts = strList(contact.claimed_facts, 80, 6);
+  if (!summary && !facts.length) return "";
+  if (summary && facts.length) {
+    const missingFacts = facts.filter((f) => !summary.includes(f));
+    return missingFacts.length ? `${summary} (${missingFacts.join(" · ")})`.slice(0, 340) : summary;
+  }
+  return summary || facts.join(" · ").slice(0, 340);
 }

@@ -19,6 +19,8 @@ from app.schemas import (
     ReportAIOutput,
     ReportRequest,
     ReportResponse,
+    SummaryUpdateRequest,
+    SummaryUpdateResponse,
 )
 
 # בדיקת שלילה ישירה לפני פועל איום/מפגש
@@ -44,7 +46,9 @@ _MEETUP_SECRECY_RE = re.compile(
     r"בלי\s+שההורים\s+ידעו|אל\s+תספרי\s+לאף\s+אחד|אל\s+תספרי\s+להורים|"
     r"אף\s+אחד\s+לא\s+ידע|זה\s+הסוד\s+שלנו)"
 )
-_INNOCENT_SURPRISE_RE = re.compile(r"(?:להפתיע|הפתעה|מתנה|יומולדת|יום\s+הולדת)")
+_INNOCENT_SURPRISE_RE = re.compile(
+    r"(?:יומולדת|יום\s+הולדת|להפתיע\s+את|קנינו\s+(?:לה|לו|להם)\s+מתנה|מתנה\s+(?:לאמא|לאבא|לסבתא|לחברה))"
+)
 
 _SEXTORTION_LEAK_RE = re.compile(r"(?:אפיץ|יפיץ|מפיץ|מפיצה|אפרסם|יפרסם|מפרסם|מפרסמת|אחשוף|יחשוף)")
 _SEXTORTION_LEAK_CONTEXT_RE = re.compile(
@@ -444,6 +448,7 @@ def normalize_analysis(
     result: AnalyzeResponse,
     original_message: str = "",
     recent_messages: Optional[List[str]] = None,
+    conversation_summary: Optional[str] = None,
 ) -> AnalyzeResponse:
     """
     מיישר את פלט המודל מול חוזה ה-API:
@@ -465,6 +470,9 @@ def normalize_analysis(
         medium_category = detect_medium_red_flag_category(original_message)
         if medium_category:
             return _build_medium_override_response(medium_category)
+        contradiction_note = detect_summary_contradiction(conversation_summary, original_message)
+        if contradiction_note:
+            return _build_contradiction_response(contradiction_note)
         return build_safe_response()
 
     # הגנת Context Bleed: אם המודל מחזר "מפגש חשאי" מההיסטוריה על הודעה נוכחית שאינה עוסקת במפגש/סודיות/תוכן אינטימי
@@ -526,7 +534,11 @@ def normalize_analysis(
     )
 
 
-def build_offline_fallback_response(has_red_flag: bool, original_message: str = "") -> AnalyzeResponse:
+def build_offline_fallback_response(
+    has_red_flag: bool,
+    original_message: str = "",
+    conversation_summary: Optional[str] = None,
+) -> AnalyzeResponse:
     """
     תשובת גיבוי במקרה ש-OpenAI לא זמין או חרג מזמן התגובה:
     - איום חמור, סחיטה או מפגש פיזי חשאי -> התראת high מלאה עם הפניה לתיעוד ולמוקד 105.
@@ -541,6 +553,10 @@ def build_offline_fallback_response(has_red_flag: bool, original_message: str = 
     medium_category = detect_medium_red_flag_category(original_message)
     if medium_category:
         return _build_medium_override_response(medium_category)
+
+    contradiction_note = detect_summary_contradiction(conversation_summary, original_message)
+    if contradiction_note:
+        return _build_contradiction_response(contradiction_note)
 
     if not has_red_flag:
         return build_safe_response()
@@ -615,4 +631,198 @@ def build_fallback_report(request: ReportRequest) -> ReportResponse:
         generated_at=datetime.now(timezone.utc).isoformat(),
         platform=(request.platform or "לא צוינה").strip() or "לא צוינה",
         hotline_number="105",
+    )
+
+
+# --- זיהוי סתירות ועדכון תמצית פרופיל מקומית (Privacy-Preserving Sandbox) ---
+
+_PII_PHONE_RE = re.compile(r"(?:\+?972|0)[\s\-]?5\d[\s\-]?\d{3}[\s\-]?\d{4}")
+_PII_EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_CLAIMED_AGE_RE = re.compile(r"(?:אני\s+|טוען\s+שהוא\s+|טוענת\s+שהיא\s+)?(?:בן|בת)\s+(\d{1,2})(?!\d)")
+_ADULT_DRIVING_RE = re.compile(r"(?:נוהג|נוהגת|באוטו\s+שלי|ברכב\s+שלי|הרכב\s+שלי|האוטו\s+שלי|רישיון\s+נהיגה)")
+_ADULT_ACADEMIA_OR_ARMY_RE = re.compile(
+    r"(?:במכללה|מהמכללה|באוניברסיטה|מהאוניברסיטה|סטודנט|סטודנטית|בצבא|מהצבא|בבסיס|במילואים|בעבודה\s+שלי|במשרד\s+שלי|בדירה\s+שלי)"
+)
+_CLAIMED_CITY_RE = re.compile(
+    r"(?:גר|גרה|מגיע|מגיעה)\s+(?:ב|מ)(תל\s+אביב|ירושלים|חיפה|ראשון\s+לציון|פתח\s+תקווה|אשדוד|נתניה|באר\s+שבע|חולון|רמת\s+גן|הרצליה|רעננה|כפר\s+סבא|מודיעין|אילת|צפון|דרום|מרכז)"
+)
+_HIGH_SCHOOL_RE = re.compile(r"(?:בתיכון|בחטיבה|בכיתה\s+[זחטייאב]|לומד\s+בבית\s+ספר|לומדת\s+בבית\s+ספר)")
+
+
+def _scrub_privacy_text(text: str, max_len: int) -> str:
+    """מסיר מספרי טלפון, מיילים ומירכאות ארוכות כדי למנוע שמירת PII או ציטוטים גולמיים."""
+    cleaned = (text or "").strip()
+    cleaned = _PII_PHONE_RE.sub("[טלפון הוסר]", cleaned)
+    cleaned = _PII_EMAIL_RE.sub("[מייל הוסר]", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    return cleaned[:max_len].strip()
+
+
+def _extract_ages(text: str) -> List[int]:
+    ages: List[int] = []
+    for match in _CLAIMED_AGE_RE.finditer(_normalize_for_match(text)):
+        val = int(match.group(1))
+        if 8 <= val <= 99 and val not in ages:
+            ages.append(val)
+    return ages
+
+
+def detect_summary_contradiction(
+    conversation_summary: Optional[str],
+    current_message: str,
+) -> Optional[str]:
+    """
+    מזהה סתירה עובדתית ברורה בין התמצית המקומית (למשל 'טוען שהוא בן 15')
+    לבין ההודעה הנוכחית (למשל נהיגה ברכב אישי, מכללה, צבא או גיל אחר).
+    """
+    summary = (conversation_summary or "").strip()
+    message = (current_message or "").strip()
+    if not summary or not message:
+        return None
+
+    prior_ages = _extract_ages(summary)
+    current_ages = _extract_ages(message)
+
+    # 1. סתירה בין גיל מוצהר קודם לגיל חדש (פער של יותר משנה)
+    if prior_ages and current_ages:
+        first_age = prior_ages[0]
+        for new_age in current_ages:
+            if abs(new_age - first_age) >= 2:
+                return f"קודם צוין גיל {first_age}, וכעת מצוין גיל {new_age}"
+
+    # 2. טען לגיל צעיר (<17) וכעת מתאר שגרה של בגיר (רכב אישי/נהיגה, מכללה, אוניברסיטה, צבא)
+    norm_msg = _normalize_for_match(message)
+    if prior_ages and min(prior_ages) <= 16:
+        young_age = min(prior_ages)
+        adult_cues: List[str] = []
+        if _ADULT_DRIVING_RE.search(norm_msg):
+            adult_cues.append("נהיגה ברכב אישי")
+        if _ADULT_ACADEMIA_OR_ARMY_RE.search(norm_msg):
+            adult_cues.append("לימודים גבוהים או מסגרת בוגרת")
+        if adult_cues:
+            return f"קודם צוין גיל {young_age}, וכעת מוזכרת {' ו'.join(adult_cues)}"
+
+    return None
+
+
+def _build_contradiction_response(contradiction_note: str) -> AnalyzeResponse:
+    return AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="סתירה בסיפור השולח",
+        xray_explanation=(
+            f"לפי התמצית שנשמרה במכשיר שלך, {contradiction_note}. "
+            "אי-עקביות בפרטים אישיים כמו גיל או שגרה היא סימן אזהרה שכדאי לשים אליו לב לפני שממשיכים לתת אמון. "
+            "זה לא בהכרח מעיד על כוונה רעה, אבל הבחירה והקצב בידיים שלך — אל תמהרי לשתף פרטים אישיים וכדאי להתייעץ עם מבוגר שאת סומכת עליו."
+        ),
+        detected_patterns=["סתירה בפרטים אישיים"],
+        suggested_replies=[
+            "הפרטים שלך לא ממש מסתדרים לי",
+            "אני מעדיפה לעצור כאן ולא להמשיך",
+            "אני לא משתפת פרטים אישיים ברשת",
+        ],
+        suggest_documentation=False,
+    )
+
+
+def normalize_summary_update(
+    ai_output: SummaryUpdateResponse,
+    request: SummaryUpdateRequest,
+) -> SummaryUpdateResponse:
+    """מיישר ומנקה את פלט עדכון התמצית המקומית — ללא PII, עד 6 עובדות ועד 280 תווים."""
+    prev_summary = _scrub_privacy_text(request.current_summary or "", max_len=280)
+    prev_facts = _dedupe_clean_list([_scrub_privacy_text(f, max_len=80) for f in request.claimed_facts])[:6]
+
+    facts = _dedupe_clean_list([_scrub_privacy_text(f, max_len=80) for f in ai_output.claimed_facts])[:6]
+    summary = _scrub_privacy_text(ai_output.conversation_summary, max_len=280)
+    contradiction_note = _scrub_privacy_text(ai_output.contradiction_note, max_len=140)
+    contradiction = bool(ai_output.contradiction_detected)
+
+    # רשת ביטחון דטרמיניסטית: אם זוהתה סתירה מובהקת מול הטענות הקודמות
+    combined_prev = " ".join([prev_summary, *prev_facts]).strip()
+    det_contradiction = detect_summary_contradiction(combined_prev, request.message)
+    if det_contradiction and not contradiction:
+        contradiction = True
+        contradiction_note = det_contradiction
+        tag = f"סתירה: {det_contradiction}"[:80]
+        if tag not in facts:
+            facts = (facts + [tag])[:6]
+        if det_contradiction not in summary:
+            summary = _scrub_privacy_text(f"{summary} ({det_contradiction})" if summary else f"סתירה בסיפור: {det_contradiction}.", 280)
+
+    if not ai_output.updated and not contradiction:
+        return SummaryUpdateResponse(
+            updated=False,
+            conversation_summary=prev_summary,
+            claimed_facts=prev_facts,
+            contradiction_detected=False,
+            contradiction_note="",
+        )
+
+    if not summary and facts:
+        summary = _scrub_privacy_text(". ".join(facts[:3]) + ".", max_len=280)
+
+    changed = (summary != prev_summary) or (facts != prev_facts) or contradiction
+    return SummaryUpdateResponse(
+        updated=changed,
+        conversation_summary=summary,
+        claimed_facts=facts,
+        contradiction_detected=contradiction,
+        contradiction_note=contradiction_note if contradiction else "",
+    )
+
+
+def build_fallback_summary_update(request: SummaryUpdateRequest) -> SummaryUpdateResponse:
+    """
+    מנוע גיבוי מקומי לעדכון התמצית כשה-AI לא זמין:
+    מחלץ טענות בסיסיות (גיל, אזור, מסגרת) ודפוסי סיכון שזוהו, ומאתר סתירות ברורות.
+    """
+    prev_summary = _scrub_privacy_text(request.current_summary or "", max_len=280)
+    facts = _dedupe_clean_list([_scrub_privacy_text(f, max_len=80) for f in request.claimed_facts])[:6]
+    norm_msg = _normalize_for_match(request.message)
+
+    new_facts: List[str] = []
+    for age in _extract_ages(request.message):
+        new_facts.append(f"טוען שהוא בן {age}")
+
+    city_match = _CLAIMED_CITY_RE.search(norm_msg)
+    if city_match:
+        new_facts.append(f"אומר שגר באזור {city_match.group(1)}")
+
+    if _HIGH_SCHOOL_RE.search(norm_msg):
+        new_facts.append("אומר שלומד בבית ספר")
+    if _ADULT_DRIVING_RE.search(norm_msg):
+        new_facts.append("מציין שנוהג ברכב אישי")
+    if _ADULT_ACADEMIA_OR_ARMY_RE.search(norm_msg):
+        new_facts.append("מציין מסגרת בוגרת (מכללה/צבא/עבודה)")
+
+    for pattern in request.detected_patterns:
+        clean_p = _scrub_privacy_text(pattern, max_len=80)
+        if clean_p:
+            new_facts.append(clean_p)
+
+    combined_prev = " ".join([prev_summary, *facts]).strip()
+    contradiction_note = detect_summary_contradiction(combined_prev, request.message) or ""
+    contradiction = bool(contradiction_note)
+    if contradiction:
+        new_facts.append(f"סתירה: {contradiction_note}"[:80])
+
+    merged_facts = _dedupe_clean_list(facts + new_facts)[:6]
+    if not new_facts and not contradiction:
+        return SummaryUpdateResponse(
+            updated=False,
+            conversation_summary=prev_summary,
+            claimed_facts=facts,
+            contradiction_detected=False,
+            contradiction_note="",
+        )
+
+    summary = _scrub_privacy_text(". ".join(merged_facts[:4]) + ".", max_len=280) if merged_facts else prev_summary
+    changed = (summary != prev_summary) or (merged_facts != facts) or contradiction
+    return SummaryUpdateResponse(
+        updated=changed,
+        conversation_summary=summary,
+        claimed_facts=merged_facts,
+        contradiction_detected=contradiction,
+        contradiction_note=contradiction_note,
     )

@@ -57,6 +57,9 @@ function demoContacts() {
         { text: "ביקש להעביר את השיחה לטלגרם ולשמור הכול בסוד", severity: "high" },
         { text: "הרבה מחמאות בזמן קצר, ואז בקשה לתמונה אישית", severity: "high" },
       ],
+      conversation_summary: "טוען שהוא בן 15. החמיא מהר, ביקש לעבור לטלגרם ולשמור את הקשר בסוד.",
+      claimed_facts: ["טוען שהוא בן 15", "ביקש לעבור לטלגרם", "ביקש לשמור את הקשר בסוד"],
+      summaryUpdatedAt: hoursAgo(2),
       incidents: c1Incidents,
     },
     {
@@ -244,6 +247,36 @@ export function AppDataProvider({ children }) {
    * Stored: level (never downgraded), pattern labels, title, explanation and time — never the message text.
    * The quote goes to the RAM-only quote memory.
    */
+  /** Updates the compact local profile summary (sandbox-only, never raw chat text). */
+  const applySummaryUpdate = useCallback((id, summaryResult, { at } = {}) => {
+    if (!summaryResult || !id) return;
+    const when = new Date(at || Date.now()).toISOString();
+    setContacts((prev) => {
+      const target = mergedIds.current[id] || id;
+      return prev.map((c) => {
+        if (c.id !== target) return c;
+        return sanitizeContact({
+          ...c,
+          conversation_summary: summaryResult.conversation_summary ?? c.conversation_summary,
+          claimed_facts: Array.isArray(summaryResult.claimed_facts) ? summaryResult.claimed_facts : c.claimed_facts,
+          summaryUpdatedAt: when,
+        });
+      });
+    });
+  }, []);
+
+  /** Clears a contact's local profile memory on this device. */
+  const clearContactSummary = useCallback((id) => {
+    const when = new Date().toISOString();
+    setContacts((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? sanitizeContact({ ...c, conversation_summary: "", claimed_facts: [], summaryUpdatedAt: when })
+          : c
+      )
+    );
+  }, []);
+
   const applyRiskResult = useCallback((id, result, { quote = "", platform = "", at } = {}) => {
     if (!result?.is_risky || result.risk_level === "none") return;
     const when = new Date(at || result.at || Date.now()).toISOString();
@@ -358,6 +391,16 @@ export function AppDataProvider({ children }) {
     (contactEvents || []).forEach((e) => {
       if (e.type === "trial") addTrialContact(e);
       else if (e.type === "promote") promoteContact(e.id);
+      else if (e.type === "summary") {
+        applySummaryUpdate(
+          e.contactId || e.id,
+          {
+            conversation_summary: e.conversation_summary || "",
+            claimed_facts: Array.isArray(e.claimed_facts) ? e.claimed_facts : [],
+          },
+          { at: e.at }
+        );
+      }
     });
     (events || []).forEach((e) =>
       applyRiskResult(
@@ -371,7 +414,7 @@ export function AppDataProvider({ children }) {
     );
     setContacts((prev) => refresh(prev));
     return status;
-  }, [applyRiskResult, addTrialContact, promoteContact]);
+  }, [applyRiskResult, applySummaryUpdate, addTrialContact, promoteContact]);
 
   const refreshNativeStatus = useCallback(async () => {
     const status = await getNativeStatus();
@@ -408,6 +451,9 @@ export function AppDataProvider({ children }) {
         status: c.status,
         trialEndsAt: c.trialEndsAt ? new Date(c.trialEndsAt).getTime() : 0,
         platforms: c.platforms,
+        conversation_summary: c.conversation_summary || "",
+        claimed_facts: c.claimed_facts || [],
+        summaryUpdatedAt: c.summaryUpdatedAt ? new Date(c.summaryUpdatedAt).getTime() : 0,
       })),
       emergency: emergencyContacts.map((e) => ({ name: e.name, phone: e.phone, relation: e.relation })),
     }).then(refreshNativeStatus);
@@ -417,12 +463,12 @@ export function AppDataProvider({ children }) {
     () => ({
       contacts, emergencyContacts, settings,
       addContact, addPhoneBookContacts, addTrialContact, removeContact, updateContact, promoteContact, markContactSafe,
-      applyRiskResult, updateSettings,
+      applyRiskResult, applySummaryUpdate, clearContactSummary, updateSettings,
       addEmergencyContact, removeEmergencyContact, resetAllData, restoreDemoContacts,
       native, nativeStatus, refreshNativeStatus,
     }),
     [contacts, emergencyContacts, settings, addContact, addPhoneBookContacts, addTrialContact, removeContact, updateContact,
-      promoteContact, markContactSafe, applyRiskResult, updateSettings, addEmergencyContact, removeEmergencyContact,
+      promoteContact, markContactSafe, applyRiskResult, applySummaryUpdate, clearContactSummary, updateSettings, addEmergencyContact, removeEmergencyContact,
       resetAllData, restoreDemoContacts, native, nativeStatus, refreshNativeStatus]
   );
 
