@@ -343,6 +343,57 @@ _PURE_INNOCENT_SMALLTALK_RE = re.compile(
     re.IGNORECASE,
 )
 
+# רמזים לסינון תגובות מוצעות שזלגו מההיסטוריה או מתייחסות לבקשה (תמונה/מפגש/מיקום/מעבר אפליקציה) שלא הופיעה בהודעה הנוכחית
+_CURRENT_PHOTO_CUE_RE = re.compile(
+    r"(?:תמונ|סלפי|צלמ|תצלמ|נראית|נראה\s+אותך|סרטונ|נודס|עירומ|חשוף|חשופ|בלי\s+בגדים|pic|photo|selfie|video)",
+    re.IGNORECASE,
+)
+_CURRENT_MEETUP_REPLY_CUE_RE = re.compile(
+    r"(?:ניפגש|נפגש|להיפגש|להפגש|מפגש|פגיש|תבואי|בואי\s+(?:אלי|נשב|נצא)|בוא\s+אלי|אליי|לבוא|לצאת|פנים\s+אל\s+פנים|"
+    r"בסוד|בסתר|אל\s+תספרי|אל\s+תגידי|הסוד\s+שלנו|אף\s+אחד\s+לא\s+ידע|meet)",
+    re.IGNORECASE,
+)
+_CURRENT_LOCATION_CUE_RE = re.compile(
+    r"(?:כתובת|מיקום|גרה|מגורים|בית\s+ספר|תיכון|חטיבה|לומדת|הבית\s+שלך|עיר|שכונה|רחוב|address|location|live|school)",
+    re.IGNORECASE,
+)
+_CURRENT_PLATFORM_CUE_RE = re.compile(
+    r"(?:טלגרם|סנאפ|דיסקורד|וואטסאפ|ווטסאפ|אינסטגרם|אינסטה|אפליקצי|פלטפורמ|צ'אט\s+סודי|נעבור|לעבור|telegram|snap|discord|whatsapp|instagram)",
+    re.IGNORECASE,
+)
+_REPLY_PHOTO_REFUSAL_RE = re.compile(r"(?:תמונ(?:ה|ות)|סלפי|(?:לצלם|מצלמת)\s+(?:את\s+)?עצמי)")
+_REPLY_MEETUP_REFUSAL_RE = re.compile(r"(?:ניפגש|נפגש|להיפגש|להפגש|מפגש(?:ים)?|פגיש(?:ה|ות))")
+_REPLY_LOCATION_REFUSAL_RE = re.compile(r"(?:כתובת|מיקום|איפה\s+אני\s+גרה|איפה\s+אני\s+לומדת|בית\s+ספר)")
+_REPLY_PLATFORM_REFUSAL_RE = re.compile(
+    r"(?:נשארת\s+כאן|להישאר\s+כאן|לדבר\s+כאן|באפליקצי|אפליקציה\s+אחרת|"
+    r"לעבור\s+(?:אפליקצי|פלטפורמ|לטלגרם|לסנאפ|לדיסקורד|לוואטסאפ)|טלגרם|סנאפ|דיסקורד)"
+)
+
+
+def _filter_unmentioned_topic_replies(replies: List[str], normalized_current: str) -> List[str]:
+    """מסנן תגובות מוצעות שמתייחסות לבקשת תמונה/מפגש/מיקום/מעבר פלטפורמה שלא הופיעה בהודעה הנוכחית."""
+    if not normalized_current:
+        return replies
+
+    has_photo = bool(_CURRENT_PHOTO_CUE_RE.search(normalized_current))
+    has_meetup = bool(_CURRENT_MEETUP_REPLY_CUE_RE.search(normalized_current))
+    has_location = bool(_CURRENT_LOCATION_CUE_RE.search(normalized_current))
+    has_platform = bool(_CURRENT_PLATFORM_CUE_RE.search(normalized_current))
+
+    filtered: List[str] = []
+    for reply in replies:
+        if not has_photo and _REPLY_PHOTO_REFUSAL_RE.search(reply):
+            continue
+        if not has_meetup and _REPLY_MEETUP_REFUSAL_RE.search(reply):
+            continue
+        if not has_location and _REPLY_LOCATION_REFUSAL_RE.search(reply):
+            continue
+        if not has_platform and _REPLY_PLATFORM_REFUSAL_RE.search(reply):
+            continue
+        filtered.append(reply)
+    return filtered
+
+
 # מניעת ניסוח שגוי כאילו המשתמשת שלחה את ההודעה ("ההודעה שלך כוללת...")
 _WRONG_SENDER_WORDING_REPLACEMENTS: Tuple[Tuple[re.Pattern, str], ...] = (
     (re.compile(r"בהודעה\s+שלך"), "בהודעה הזו"),
@@ -500,12 +551,18 @@ def normalize_analysis(
     if not patterns:
         patterns = ["דפוס ששווה לשים אליו לב"]
 
-    fallback_pool = (
-        _HIGH_RISK_FALLBACK_REPLIES
-        if result.risk_level == "high"
-        else DEFAULT_SAFE_REPLIES
+    medium_category = detect_medium_red_flag_category(original_message) if result.risk_level == "medium" else None
+    if result.risk_level == "high":
+        fallback_pool = _HIGH_RISK_FALLBACK_REPLIES
+    elif medium_category and medium_category in _MEDIUM_TEMPLATES:
+        fallback_pool = tuple(_MEDIUM_TEMPLATES[medium_category]["suggested_replies"]) + tuple(DEFAULT_SAFE_REPLIES)
+    else:
+        fallback_pool = tuple(DEFAULT_SAFE_REPLIES)
+
+    replies = _filter_unmentioned_topic_replies(
+        _dedupe_clean_list(result.suggested_replies),
+        normalized_current,
     )
-    replies = _dedupe_clean_list(result.suggested_replies)
     for fallback_reply in fallback_pool:
         if len(replies) >= 3:
             break

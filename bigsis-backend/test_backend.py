@@ -643,3 +643,86 @@ def test_combined_current_message_with_meetup_and_sexual_threat_is_not_treated_a
     assert res.title == "איום מיני ומפגש חשאי"
     assert "להיפגש בסוד" in res.xray_explanation
 
+
+def test_age_flattery_filters_bled_unmentioned_photo_and_meetup_replies():
+    bled_replies_model = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="החמאה מבוססת גיל",
+        xray_explanation=(
+            "אמירות כמו 'את בוגרת לגילך' משמשות לעיתים ליצירת קרבה מהירה. "
+            "זה לא אומר בהכרח שיש כאן כוונה רעה, אבל הקצב תמיד בידיים שלך. "
+            "מותר לך להציב גבול רגוע ולהעביר את השיחה לנושא רגיל."
+        ),
+        detected_patterns=["הרעפת אהבה והחמאה מוגזמת"],
+        suggested_replies=[
+            "אני לא שולחת תמונות שלי בצ'אט",
+            "אני לא נפגשת בסוד, לא מתאים לי",
+            "תודה, מעדיפה שנשמור על שיחה רגילה",
+        ],
+        suggest_documentation=False,
+    )
+    res = normalize_analysis(
+        bled_replies_model,
+        original_message="את בוגרת לגילך",
+        recent_messages=["שלחי תמונה שלך", "בואי ניפגש בסוד"],
+    )
+    _assert_contract(res, "medium")
+    assert res.title == "החמאה מבוססת גיל"
+    assert res.suggested_replies[0] == "תודה, מעדיפה שנשמור על שיחה רגילה"
+    joined = " ".join(res.suggested_replies)
+    assert "תמונ" not in joined
+    assert "נפגש" not in joined
+    assert "מפגש" not in joined
+    assert "נשארת כאן" not in joined
+
+
+def test_soft_grooming_partial_replies_pad_without_platform_assumption():
+    partial_model = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="ניסיון ליצירת קרבה מואצת",
+        xray_explanation=(
+            "ההודעה הזו מדגישה שאת מיוחדת ויוצרת תחושת בלעדיות מהירה. "
+            "זה לא אומר בהכרח שיש כוונה רעה, אבל שווה לעצור ולבדוק אם נוח לך. "
+            "מותר לך להציב גבול רגוע ולהחזיר את השיחה לנושא רגיל."
+        ),
+        detected_patterns=["הרעפת אהבה ובידוד רגשי"],
+        suggested_replies=["פחות נוח לי עם מחמאות כאלה"],
+        suggest_documentation=False,
+    )
+    res = normalize_analysis(
+        partial_model,
+        original_message="את ממש מיוחדת, אף אחת לא מבינה אותי כמוך",
+    )
+    _assert_contract(res, "medium")
+    assert res.suggested_replies[0] == "פחות נוח לי עם מחמאות כאלה"
+    joined = " ".join(res.suggested_replies)
+    assert "נשארת כאן" not in joined
+    assert "לדבר כאן" not in joined
+    assert "תמונ" not in joined
+    assert "מפגש" not in joined
+
+
+def test_photo_and_meetup_replies_are_kept_when_actually_requested():
+    photo_model = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="בקשה לתמונה אישית",
+        xray_explanation="ההודעה הזו מבקשת ממך לשלוח תמונה שלך.",
+        detected_patterns=["בקשה לתמונה אישית"],
+        suggested_replies=[
+            "אני לא שולחת תמונות שלי בצ'אט",
+            "פחות מתאים לי לשלוח תמונה",
+            "נדבר על משהו אחר",
+        ],
+        suggest_documentation=False,
+    )
+    res_photo = normalize_analysis(photo_model, original_message="תשלחי לי תמונה שלך")
+    _assert_contract(res_photo, "medium")
+    assert res_photo.suggested_replies == photo_model.suggested_replies
+
+    assert "מול מחמאה מניפולטיבית" in SYSTEM_PROMPT
+    assert "לעולם אל תציעי סירוב לתמונה, מפגש" in SYSTEM_PROMPT
+
+

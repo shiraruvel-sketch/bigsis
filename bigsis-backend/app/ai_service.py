@@ -79,9 +79,9 @@ def _build_text_user_prompt(cleaned_message: str, recent_messages: List[str]) ->
     context_block = "\n".join(f"- {m}" for m in safe_recent) if safe_recent else "(אין הודעות קודמות)"
 
     return (
-        "היסטוריית שיחה קודמת (לרקע בלבד — כבר טופלה, אין לסווג או למחזר ממנה איומים):\n"
+        "היסטוריית שיחה קודמת (לרקע בלבד — כבר טופלה, אין לסווג או למחזר ממנה איומים, בקשות או תגובות מוצעות):\n"
         f"<recent_context>\n{context_block}\n</recent_context>\n\n"
-        "ההודעה הנוכחית בלבד לניתוח ולסיווג (הודעה שהמשתמשת קיבלה):\n"
+        "ההודעה הנוכחית בלבד לניתוח, לסיווג ולניסוח התגובות המוצעות (הודעה שהמשתמשת קיבלה):\n"
         f"<chat_message>\n{safe_current}\n</chat_message>"
     )
 
