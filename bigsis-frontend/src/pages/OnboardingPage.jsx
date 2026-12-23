@@ -114,8 +114,8 @@ function PermissionStep({ perm, granted, sdk, onNext }) {
 
         {!granted && asked && needsRestrictedHint && (
           <div className="mt-5 bg-[#FFFBEB] border border-[#FCD34D] rounded-2xl p-3 text-xs text-[#78350F] text-right leading-relaxed">
-            כתוב ״הגדרה מוגבלת״? זה קורה באפליקציות שהותקנו לא מהחנות. פותחים ״פרטי האפליקציה״ ← ⋮ למעלה ←
-            ״התרת הגדרות מוגבלות״, ואז חוזרים לכאן.
+            כתוב ״הגדרה מוגבלת״? זה קורה באפליקציות שהותקנו לא מהחנות. פתחי את ״פרטי האפליקציה״ ← ⋮ למעלה ←
+            ״התרת הגדרות מוגבלות״, ואז חזרי לכאן.
             <button type="button" onClick={openAppDetails} className="block mt-2 font-bold text-[#5B3FD1] underline">
               פתיחת פרטי האפליקציה
             </button>
@@ -125,7 +125,7 @@ function PermissionStep({ perm, granted, sdk, onNext }) {
 
       <div className="space-y-2.5 mt-6">
         {granted ? (
-          <Button size="lg" onClick={onNext}>הבא</Button>
+          <Button size="lg" onClick={onNext}>המשיכי</Button>
         ) : (
           <Button size="lg" onClick={ask}>לאישור</Button>
         )}
@@ -281,7 +281,7 @@ function ContactsStep({ native, onNext }) {
       <div className="space-y-2.5 mt-4">
         <Button size="lg" onClick={confirm}>
           <UserPlus className="w-4 h-4" />
-          <span>{selected.size ? `ללוות ${selected.size} אנשי קשר` : "המשך בלי לבחור"}</span>
+          <span>{selected.size ? `ללוות ${selected.size} אנשי קשר` : "המשיכי בלי לבחור"}</span>
         </Button>
       </div>
     </>

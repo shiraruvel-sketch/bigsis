@@ -92,6 +92,10 @@ object OverlayController {
         removeCard()
         bubble?.let { safeRemove(it) }
         bubble = null
+        bubbleParams = null
+        label = null
+        circle = null
+        dot = null
         alert = null
     }
 
@@ -522,7 +526,11 @@ object OverlayController {
     )
 
     private fun safeRemove(v: View) {
-        runCatching { wm?.removeView(v) }
+        v.animate().cancel()
+        if (v.isAttachedToWindow) {
+            runCatching { wm?.removeViewImmediate(v) }
+                .onFailure { runCatching { wm?.removeView(v) } }
+        }
     }
 
     private fun shortTitle(title: String): String {

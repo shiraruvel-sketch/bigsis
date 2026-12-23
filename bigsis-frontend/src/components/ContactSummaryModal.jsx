@@ -27,7 +27,7 @@ export function contactSummaryText(contact) {
     "מה זוהה בשיחה:",
     patterns,
     "",
-    "תוכן ההודעות עצמן לא נשמר באפליקציה — זה רק סיכום של מה שזוהה.",
+    "הסיכום הזה נשמר רק במכשיר שלך ולא נשלח לאף גורם בלי שתחליטי.",
     `מוקד 105 – המטה הלאומי להגנה על ילדים ברשת: ${HOTLINE_105}`,
   ].join("\n");
 }
@@ -45,8 +45,21 @@ export default function ContactSummaryModal({ contact, onClose }) {
   };
 
   const download = async () => {
-    const where = await downloadTextFile(`bigsis-summary-${contact.name}.txt`, text);
-    showToast(where ? `הקובץ נשמר במכשיר שלך: ${where}` : "לא הצלחתי לשמור קובץ. אפשר לצלם מסך.");
+    const saved = await downloadTextFile(`bigsis-summary-${contact.name}.txt`, text);
+    if (!saved) {
+      showToast("לא הצלחתי לשמור קובץ. אפשר לצלם מסך.");
+      return;
+    }
+    showToast({
+      message: "קובץ הסיכום נשמר בהצלחה",
+      subtitle: saved.location,
+      actionLabel: "פתיחה",
+      duration: 7000,
+      onAction: async () => {
+        const status = await saved.open?.();
+        if (status === "no_app") showToast("לא נמצאה אפליקציה לפתיחת הקובץ. אפשר לפתוח אותו מתיקיית ההורדות.");
+      },
+    });
   };
 
   const formalReport = () => {
@@ -91,7 +104,7 @@ export default function ContactSummaryModal({ contact, onClose }) {
               <p>עד כה לא זוהו דפוסים חריגים.</p>
             )}
           </div>
-          <p className="text-[11px] text-[#7D7696]">תוכן ההודעות לא נשמר ולא נשלח — רק הסיכום הזה.</p>
+          <p className="text-[11px] text-[#7D7696]">הסיכום נשמר רק במכשיר שלך ולא נשלח לאף גורם בלי שתחליטי.</p>
         </div>
 
         <div className="space-y-2">

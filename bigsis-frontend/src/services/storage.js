@@ -1,7 +1,8 @@
 /**
  * Local persistence layer (localStorage today, Capacitor Preferences later).
- * Privacy by design: only contacts, risk summaries (risk_level + detected_patterns),
- * emergency contacts and settings are stored. Raw chat text is NEVER stored.
+ * Local-only on this device (nothing is ever stored on the server): contacts, risk summaries,
+ * flagged incident records (including the quoted message for local PDF reports), emergency
+ * contacts and settings.
  */
 import { PLATFORM_KEYS, toPlatformKey } from "./platforms";
 
@@ -68,16 +69,19 @@ const strList = (v, max, count) =>
   (Array.isArray(v) ? v : []).map((x) => str(x, max)).filter(Boolean).slice(0, count);
 
 /**
- * One flagged message: when, how serious, the alert title and why it was flagged.
- * The quoted message itself is NOT stored (privacy by design) — it lives in RAM only.
+ * One flagged message: when, how serious, the alert title, why it was flagged, and the quoted text
+ * (stored locally on this device only, so PDF reports from the bubble or profile always include it;
+ * older saved incidents without a quote cleanly normalize to "").
  */
 export function sanitizeIncident(i) {
   const at = new Date(i?.at || Date.now());
+  const rawQuote = typeof i?.quote === "string" ? i.quote : "";
   return {
     at: Number.isNaN(at.getTime()) ? new Date().toISOString() : at.toISOString(),
     level: LEVELS.includes(i?.level) && i.level !== "none" ? i.level : "medium",
     title: str(i?.title, 120),
     why: str(i?.why, 600),
+    quote: str(rawQuote, 1500),
     patterns: strList(i?.patterns, 120, 6),
     platform: toPlatformKey(i?.platform) || "",
   };

@@ -114,9 +114,8 @@ function Header({ report }) {
           color: "#fff", fontSize: 28, fontWeight: 800, textAlign: "center", lineHeight: "52px",
         }}>✓</div>
         <div>
-          <div style={{ fontSize: 12, fontWeight: 700, color: C.brand, letterSpacing: 0.3 }}>האחות הגדולה · BigSis</div>
-          <div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.2, marginTop: 2 }}>דוח תיעוד אירועים ברשת</div>
-          <div style={{ fontSize: 12, color: C.muted, marginTop: 3 }}>מסמך לתיעוד ולהעברה לגורם מוסמך (מוקד 105) או למבוגר אחראי</div>
+          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.25 }}>דוח תיעוד אירוע · אחות גדולה חכמה</div>
+          <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>מסמך לתיעוד ולהעברה לגורם מוסמך (מוקד 105) או למבוגר אחראי</div>
         </div>
       </div>
       <table style={{ fontSize: 11, color: C.body, borderCollapse: "collapse" }}>
@@ -186,7 +185,7 @@ function Summary({ report }) {
   const td = { padding: "7px 10px", fontSize: 11.5, borderBottom: `1px solid ${C.line}`, color: C.body };
   return (
     <div>
-      <SectionTitle>ריכוז אירועים</SectionTitle>
+      <SectionTitle>ריכוז אירועים (מהחדש לישן)</SectionTitle>
       <table style={{ width: "100%", borderCollapse: "collapse", borderRadius: 10, overflow: "hidden" }}>
         <thead>
           <tr>
@@ -225,23 +224,28 @@ function Incident({ inc, n }) {
       </div>
       <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
         <div>
-          <SectionTitle n="1">סוג ההתראה</SectionTitle>
-          <div style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>{inc.title}</div>
-        </div>
-        <div>
-          <SectionTitle n="2">ציטוט ההודעה</SectionTitle>
+          <SectionTitle n="1">ציטוט ההודעה</SectionTitle>
           {inc.quote ? (
-            <div style={{ background: C.soft, borderRight: `3px solid ${C.brand}`, borderRadius: 8, padding: "10px 14px", fontSize: 13.5, color: C.ink, lineHeight: 1.6 }}>
+            <div style={{ background: "#F4F0FC", border: "1px solid #D9CEF5", borderRight: `4px solid ${C.brand}`, borderRadius: 10, padding: "12px 16px", fontSize: 15, fontWeight: 700, color: C.ink, lineHeight: 1.6 }}>
               ״{inc.quote}״
             </div>
           ) : (
             <div style={{ fontSize: 12, color: C.muted, fontStyle: "italic" }}>
-              הציטוט לא נשמר — מטעמי פרטיות האפליקציה לא שומרת תוכן הודעות אחרי שהיא נסגרת. מומלץ לצרף צילום מסך.
+              ציטוט ההודעה אינו זמין עבור התראה זו (נשמרה ללא טקסט מצוטט או מבדיקת צילום מסך). מומלץ לצרף צילום מסך.
             </div>
           )}
         </div>
         <div>
-          <SectionTitle n="3">למה זה סומן כבעייתי</SectionTitle>
+          <SectionTitle n="2">סוג ההתראה</SectionTitle>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>{inc.title}</span>
+            <span style={{ fontSize: 11, fontWeight: 700, color: levelColor(inc.level), background: levelBg(inc.level), borderRadius: 20, padding: "0 10px", lineHeight: "22px", height: 22, display: "inline-block" }}>
+              <span data-nudge="">● {LEVEL_LABEL[inc.level]}</span>
+            </span>
+          </div>
+        </div>
+        <div>
+          <SectionTitle n="3">למה זה סומן</SectionTitle>
           {inc.why && <p style={{ margin: 0, fontSize: 13, color: C.body, lineHeight: 1.65 }}>{inc.why}</p>}
           {inc.patterns.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
@@ -286,7 +290,7 @@ function Footer({ report, page, total }) {
       position: "absolute", bottom: 0, right: PAD_X, left: PAD_X, height: FOOTER_H - 20, borderTop: `1px solid ${C.line}`,
       display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10.5, color: C.muted,
     }}>
-      <span>האחות הגדולה · דוח <span dir="ltr">{report.id}</span> · מסמך אישי וחסוי</span>
+      <span>אחות גדולה חכמה · דוח <span dir="ltr">{report.id}</span> · מסמך אישי וחסוי</span>
       <span>עמוד {page} מתוך {total}</span>
     </div>
   );

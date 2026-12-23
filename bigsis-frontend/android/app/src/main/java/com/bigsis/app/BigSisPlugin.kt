@@ -243,24 +243,53 @@ class BigSisPlugin : Plugin() {
         call.resolve(JSObject().put("granted", true).put("contacts", arr))
     }
 
-    /** The PDF report (base64) → Downloads/BigSis. Resolves with a readable location. */
+    /** The PDF report (base64) → Downloads/BigSis + app-private FileProvider copy. */
     @PluginMethod
     fun saveFile(call: PluginCall) {
         val name = call.getString("filename") ?: "bigsis.pdf"
         val mime = call.getString("mime") ?: "application/pdf"
         val bytes = runCatching { Base64.decode(call.getString("base64") ?: "", Base64.DEFAULT) }.getOrNull()
         if (bytes == null || bytes.isEmpty()) return call.reject("empty file")
-        val where = DeviceActions.saveFile(context, name, bytes, mime)
-        if (where != null) call.resolve(JSObject().put("location", where)) else call.reject("save failed")
+        val saved = DeviceActions.saveFileDetailed(context, name, bytes, mime)
+        if (saved != null) {
+            call.resolve(
+                JSObject()
+                    .put("location", saved.location)
+                    .put("filePath", saved.filePath)
+                    .put("mime", saved.mime)
+                    .put("filename", saved.filename),
+            )
+        } else {
+            call.reject("save failed")
+        }
     }
 
-    /** 4.10: saves a text file on the device only. Resolves with a readable location. */
+    /** 4.10: saves a text file on the device only. Resolves with location + filePath for instant open. */
     @PluginMethod
     fun saveTextFile(call: PluginCall) {
         val name = call.getString("filename") ?: "bigsis.txt"
         val text = call.getString("text") ?: ""
-        val where = DeviceActions.saveTextFile(context, name, text)
-        if (where != null) call.resolve(JSObject().put("location", where)) else call.reject("save failed")
+        val saved = DeviceActions.saveTextFileDetailed(context, name, text)
+        if (saved != null) {
+            call.resolve(
+                JSObject()
+                    .put("location", saved.location)
+                    .put("filePath", saved.filePath)
+                    .put("mime", saved.mime)
+                    .put("filename", saved.filename),
+            )
+        } else {
+            call.reject("save failed")
+        }
+    }
+
+    /** Opens a previously saved report immediately via FileProvider + ACTION_VIEW. */
+    @PluginMethod
+    fun openFile(call: PluginCall) {
+        val filePath = call.getString("filePath") ?: return call.reject("missing filePath")
+        val mime = call.getString("mime") ?: "application/pdf"
+        val status = DeviceActions.openSavedFile(context, filePath, mime)
+        call.resolve(JSObject().put("status", status.name.lowercase()))
     }
 
     /** Shows a sample bubble so she (or the team) can see how an alert looks over other apps. */

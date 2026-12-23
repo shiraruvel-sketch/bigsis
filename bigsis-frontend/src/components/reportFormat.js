@@ -1,7 +1,7 @@
 /**
  * Builds the incident report shown in ReportModal and exported as PDF (components/ReportDocument.jsx).
- * Order per incident (same as the alert card): alert type → quoted message → why it was flagged → coping.
- * Suggested replies are intentionally NOT part of the report.
+ * Order per incident: quoted message → alert type & risk level → why it was flagged → coping.
+ * Incidents are ordered newest-first. Suggested replies are intentionally NOT part of the report.
  */
 import { platformLabel } from "../services/platforms";
 import { quoteFor } from "../services/quotes";
@@ -45,17 +45,21 @@ export function buildReport(request) {
   const now = new Date();
   const source = contact ? contact.incidents : request.incidents || [];
   const incidents = source
-    .map((i) => ({
-      at: i.at,
-      level: i.level === "high" ? "high" : "medium",
-      title: i.title || "התראה",
-      quote: i.quote || (contact ? quoteFor(contact.id, i.at) : ""),
-      why: i.why || "",
-      patterns: i.patterns || [],
-      platform: platformLabel(i.platform || request.platform || ""),
-      coping: copingFor(i.patterns, i.level),
-    }))
-    .sort((a, b) => a.at.localeCompare(b.at)); // chronological, like a case file
+    .map((i) => {
+      const storedQuote = typeof i?.quote === "string" ? i.quote.trim() : "";
+      const ramQuote = contact ? String(quoteFor(contact.id, i.at) || "").trim() : "";
+      return {
+        at: i.at,
+        level: i.level === "high" ? "high" : "medium",
+        title: i.title || "התראה",
+        quote: storedQuote || ramQuote,
+        why: i.why || "",
+        patterns: Array.isArray(i.patterns) ? i.patterns : [],
+        platform: platformLabel(i.platform || request.platform || ""),
+        coping: copingFor(i.patterns, i.level),
+      };
+    })
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()); // newest first
 
   const top = incidents.reduce((lvl, i) => (RANK[i.level] > RANK[lvl] ? i.level : lvl), "none");
   const accounts = contact
@@ -63,18 +67,18 @@ export function buildReport(request) {
     : [{ app: platformLabel(request.platform || ""), handle: request.sender || "לא צוין" }];
 
   return {
-    id: `BS-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`,
+    id: `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`,
     generatedAt: now.toISOString(),
     subject: contact?.name || request.sender || "לא צוין",
     phone: contact?.phone || "",
     accounts: accounts.filter((a) => a.app),
     level: top,
     incidents,
-    period: incidents.length ? [incidents[0].at, incidents[incidents.length - 1].at] : null,
+    period: incidents.length ? [incidents[incidents.length - 1].at, incidents[0].at] : null,
   };
 }
 
 export function reportFilename(report, ext = "pdf") {
   const d = new Date(report.generatedAt);
-  return `bigsis-report-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`;
+  return `report-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.${ext}`;
 }

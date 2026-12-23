@@ -5,7 +5,7 @@ import { useUi } from "../context/UiContext";
 import { callNumber, HOTLINE_105, HOTLINE_105_WHATSAPP_DISPLAY, openHotlineWhatsApp, openWhatsApp, sendSms } from "../services/dialer";
 import { CloseButton, Modal } from "./ui";
 
-/** "התקשר לגורם מוסמך": 105 by phone, 105 on WhatsApp, or one of her emergency contacts. */
+/** "התקשרי לגורם מוסמך": 105 by phone, 105 on WhatsApp, or one of her emergency contacts. */
 export default function AuthorityModal() {
   const { authority, closeAuthority } = useUi();
   const { emergencyContacts } = useAppData();
@@ -18,9 +18,9 @@ export default function AuthorityModal() {
   };
 
   return (
-    <Modal title="התקשר לגורם מוסמך" onClose={closeAuthority} placement="sheet" className="space-y-4">
+    <Modal title="התקשרי לגורם מוסמך" onClose={closeAuthority} placement="sheet" className="space-y-4">
       <div className="flex items-center justify-between">
-        <h3 className="font-extrabold text-lg text-[#1E1B3A]">התקשר לגורם מוסמך</h3>
+        <h3 className="font-extrabold text-lg text-[#1E1B3A]">התקשרי לגורם מוסמך</h3>
         <CloseButton onClick={closeAuthority} />
       </div>
       <p className="text-sm text-[#433E59] leading-relaxed">

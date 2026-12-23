@@ -70,13 +70,23 @@ export const listPhoneContacts = () => safe(() => BigSis.listPhoneContacts());
 export const consumeContactEvents = () => safe(async () => (await BigSis.consumeContactEvents()).events || [], []);
 /** Flagged messages kept in the native RAM buffer: [{ contactId, at, quote }]. */
 export const getIncidentQuotes = () => safe(async () => (await BigSis.getIncidentQuotes()).quotes || [], []);
-/** Saves a binary file (base64) in Downloads/BigSis; resolves with a readable location or null. */
+/** Saves a binary file (base64) in Downloads/BigSis + FileProvider copy; resolves with { location, filePath, mime, filename } or null. */
 export const saveNativeFile = (filename, base64, mime) =>
-  safe(async () => (await BigSis.saveFile({ filename, base64, mime })).location || null);
+  safe(async () => {
+    const res = await BigSis.saveFile({ filename, base64, mime });
+    return res?.location ? res : null;
+  });
 
-/** Saves a text file on the device; resolves with a readable location or null. */
+/** Saves a text file on the device; resolves with { location, filePath, mime, filename } or null. */
 export const saveNativeTextFile = (filename, text) =>
-  safe(async () => (await BigSis.saveTextFile({ filename, text })).location || null);
+  safe(async () => {
+    const res = await BigSis.saveTextFile({ filename, text });
+    return res?.location ? res : null;
+  });
+
+/** Immediately opens a saved report file via Android FileProvider + ACTION_VIEW. */
+export const openNativeFile = (filePath, mime = "application/pdf") =>
+  safe(async () => (await BigSis.openFile({ filePath, mime }))?.status || "missing", "missing");
 
 /** Subscribes to a native event; returns an unsubscribe function. */
 export function onNativeEvent(name, handler) {

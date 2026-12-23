@@ -135,7 +135,9 @@ object AlertCenter {
     private val main = Handler(Looper.getMainLooper())
 
     fun onRisk(ctx: Context, alert: RiskAlert) {
-        // 4.5: risk profile event — level, title, explanation and pattern labels; never the message text.
+        // 4.5: local-only risk event on device (includes the flagged quote so reports built from
+        // the bubble or contact profile always preserve what was written; never stored on server).
+        val cleanQuote = alert.quote.trim().take(1500)
         BigSisStore.addRiskEvent(
             ctx,
             JSONObject()
@@ -145,9 +147,10 @@ object AlertCenter {
                 .put("explanation", alert.result.explanation)
                 .put("detected_patterns", JSONArray(alert.result.patterns))
                 .put("platform", alert.platform?.key ?: "")
+                .put("quote", cleanQuote)
                 .put("at", alert.at),
         )
-        if (alert.quote.isNotEmpty()) IncidentQuotes.add(IncidentQuotes.Quote(alert.contactId, alert.at, alert.quote))
+        if (cleanQuote.isNotEmpty()) IncidentQuotes.add(IncidentQuotes.Quote(alert.contactId, alert.at, cleanQuote))
         main.post {
             runCatching { BigSisPlugin.notifyRiskEventsAvailable() }
                 .onFailure { Log.w("BigSisAlertCenter", "notifyRiskEventsAvailable failed: ${it.javaClass.simpleName}") }

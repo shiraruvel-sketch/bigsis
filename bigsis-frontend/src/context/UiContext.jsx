@@ -22,13 +22,19 @@ let msgSeq = 3;
 export function UiProvider({ children }) {
   const { settings } = useAppData();
 
-  // ---------- Toast ----------
-  const [toast, setToast] = useState(null);
+  // ---------- Toast / Chrome-style download banner ----------
+  const [toast, setToast] = useState(null); // string | { message, subtitle?, actionLabel?, onAction?, duration? }
   const toastTimer = useRef();
-  const showToast = useCallback((message) => {
+  const dismissToast = useCallback(() => {
     clearTimeout(toastTimer.current);
-    setToast(message);
-    toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
+    setToast(null);
+  }, []);
+  const showToast = useCallback((payload) => {
+    clearTimeout(toastTimer.current);
+    const isRich = payload && typeof payload === "object";
+    const ms = isRich ? (payload.duration || 7000) : TOAST_MS;
+    setToast(payload);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -113,13 +119,13 @@ export function UiProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      toast, showToast, copyText,
+      toast, showToast, dismissToast, copyText,
       authority, openAuthority, closeAuthority,
       report, generateReport, isGeneratingReport, closeReport,
       connection, checkHealth,
       chat, chatApi,
     }),
-    [toast, showToast, copyText, authority, openAuthority, closeAuthority, report, generateReport,
+    [toast, showToast, dismissToast, copyText, authority, openAuthority, closeAuthority, report, generateReport,
       isGeneratingReport, closeReport, connection, checkHealth, chat, chatApi]
   );
 

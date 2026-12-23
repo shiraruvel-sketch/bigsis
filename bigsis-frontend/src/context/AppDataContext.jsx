@@ -241,24 +241,27 @@ export function AppDataProvider({ children }) {
 
   /**
    * Merges an analysis result into a contact's local risk summary and incident log.
-   * Stored: level (never downgraded), pattern labels, title, explanation and time — never the message text.
-   * The quote goes to the RAM-only quote memory.
+   * Stored locally on this device only (never on the server), including the flagged message quote
+   * so PDF reports generated from the bubble or contact profile always include what was written.
    */
   const applyRiskResult = useCallback((id, result, { quote = "", platform = "", at } = {}) => {
     if (!result?.is_risky || result.risk_level === "none") return;
     const when = new Date(at || result.at || Date.now()).toISOString();
+    const cleanQuote = typeof quote === "string" ? quote.trim().slice(0, 1500) : "";
     setContacts((prev) => {
       const target = mergedIds.current[id] || id;
-      if (quote) rememberQuote(target, when, quote);
+      if (cleanQuote) rememberQuote(target, when, cleanQuote);
       return prev.map((c) => {
         if (c.id !== target) return c;
         const level = RANK[result.risk_level] > RANK[c.risk_level] ? result.risk_level : c.risk_level;
         const added = (result.detected_patterns || []).map((text) => ({ text, severity: result.risk_level }));
         const incident = sanitizeIncident({
           at: when, level: result.risk_level, title: result.title, why: result.xray_explanation,
-          patterns: result.detected_patterns, platform: toPlatformKey(platform) || c.platforms[0],
+          quote: cleanQuote, patterns: result.detected_patterns, platform: toPlatformKey(platform) || c.platforms[0],
         });
-        const incidents = c.incidents.some((i) => i.at === incident.at) ? c.incidents : [incident, ...c.incidents];
+        const incidents = c.incidents.some((i) => i.at === incident.at)
+          ? c.incidents.map((i) => (i.at === incident.at && !i.quote && incident.quote ? { ...i, quote: incident.quote } : i))
+          : [incident, ...c.incidents];
         return sanitizeContact({
           ...c,
           risk_level: level,
@@ -366,7 +369,7 @@ export function AppDataProvider({ children }) {
           is_risky: true, risk_level: e.risk_level, detected_patterns: e.detected_patterns,
           title: e.title, xray_explanation: e.explanation,
         },
-        { platform: e.platform, at: e.at }
+        { quote: typeof e.quote === "string" ? e.quote : "", platform: e.platform, at: e.at }
       )
     );
     setContacts((prev) => refresh(prev));

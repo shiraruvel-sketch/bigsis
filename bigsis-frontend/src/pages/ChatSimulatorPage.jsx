@@ -117,7 +117,7 @@ export default function ChatSimulatorPage() {
         {analyzing && (
           <span className="text-[11px] bg-white/15 px-2.5 py-1 rounded-full flex items-center gap-1">
             <RefreshCw className="w-3 h-3 animate-spin" />
-            מנתח...
+            מנתחת...
           </span>
         )}
       </div>
@@ -224,18 +224,19 @@ export default function ChatSimulatorPage() {
         <>
           <div className="absolute inset-0 z-40 bg-[#1E1B3A]/40 backdrop-blur-[2px] animate-fade-in" onClick={() => chatApi.setExpanded(false)} />
           <div
-            className="absolute inset-0 z-40 flex items-start pointer-events-none animate-expand"
+            className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none animate-expand p-3"
             style={{ transformOrigin: `${expanded.x}px ${expanded.y}px` }}
           >
-            <div className="pointer-events-auto w-full max-h-[calc(100%-24px)] overflow-y-auto scroll-none p-3 pt-14">
+            <div className="pointer-events-auto w-full">
               <ExplanationCard
                 result={alert}
                 quote={alert.quote}
                 contact={contact}
                 platform={platformKey}
-                onClose={() => chatApi.setExpanded(false)}
+                onClose={chatApi.dismissAlert}
                 report={report(alert)}
                 onCopyReply={setReply}
+                stickyHeader
               />
             </div>
           </div>

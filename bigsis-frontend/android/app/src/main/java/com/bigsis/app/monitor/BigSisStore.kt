@@ -10,9 +10,9 @@ import org.json.JSONObject
  * The React UI is the source of truth for contacts and settings; it pushes a mirror here
  * (BigSisPlugin.syncState) so the notification listener can work while the UI is closed.
  * Stored: contact names/aliases/per-app names/phone/platforms/status, emergency contacts, protection
- * switch, server URL, pending risk events (contact id, level, title, explanation, pattern labels, time)
- * and pending contact events (new senders put on trial, "add to permanent monitoring" taps).
- * Never stored: message text. Captured messages live only in RAM (ConversationBuffer).
+ * switch, server URL, pending risk events (contact id, level, title, explanation, pattern labels,
+ * flagged quote for local PDF reports, time) and pending contact events (new senders put on trial,
+ * "add to permanent monitoring" taps). All stored locally on device only — never stored on server.
  */
 object BigSisStore {
     private const val PREFS = "bigsis_native"
@@ -185,6 +185,7 @@ object BigSisStore {
 
     fun clearAll(ctx: Context) {
         prefs(ctx).edit().clear().apply()
+        DeviceActions.clearReports(ctx)
         cached = null
     }
 

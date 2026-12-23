@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, FileSearch, MessageCircle, Phone, Plus, Settings, Sparkles, Users } from "lucide-react";
+import { AlertTriangle, BookOpen, ChevronDown, ChevronLeft, ChevronUp, FileSearch, MessageCircle, Phone, Plus, Settings, Sparkles, Users } from "lucide-react";
 import { Button, Card, ContactAvatar, RiskBadge, RiskDot, ToggleSwitch } from "../components/ui";
 import { isActive, useAppData } from "../context/AppDataContext";
 import { useRouter } from "../context/RouterContext";
@@ -68,22 +68,16 @@ export default function HomePage() {
 
       {undecided.length > 0 && <UndecidedSection contacts={undecided} onOpen={(c) => navigate(`/contact/${c.id}`)} />}
 
-      <div className="space-y-2.5">
-        {!native && (
-          <Button onClick={() => navigate(`/simulator${monitored[0] ? `?contact=${monitored[0].id}` : ""}`)}>
-            <MessageCircle className="w-4 h-4" />
-            <span>בדיקת התראה חיה בצ׳אט</span>
-          </Button>
-        )}
-        <Button variant="soft" onClick={() => navigate("/check")}>
-          <FileSearch className="w-4 h-4" />
-          <span>לבדוק הודעה ידנית</span>
+      {!native && (
+        <Button onClick={() => navigate(`/simulator${monitored[0] ? `?contact=${monitored[0].id}` : ""}`)}>
+          <MessageCircle className="w-4 h-4" />
+          <span>בדיקת התראה חיה בצ׳אט</span>
         </Button>
-      </div>
+      )}
 
       <Button variant="danger" size="lg" onClick={() => openAuthority()}>
         <Phone className="w-4 h-4" />
-        <span>התקשר לגורם מוסמך</span>
+        <span>התקשרי לגורם מוסמך</span>
       </Button>
 
       <div className="grid grid-cols-2 gap-3.5">
@@ -103,15 +97,19 @@ export default function HomePage() {
         />
       </div>
 
-      <div className="text-center pt-1">
-        <button
-          type="button"
-          onClick={() => navigate("/guide")}
-          className="text-sm font-semibold text-[#6B6584] hover:text-[#4F3FA3] underline underline-offset-4 transition"
-        >
-          מדריך: מה מסוכן ולמה
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => navigate("/guide")}
+        className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#F8F6FD] hover:bg-[#EFEAFD] border border-[#D9CEF5] text-[#4F3FA3] text-sm font-bold flex items-center justify-between gap-2 transition active:scale-[0.99] shadow-[0_2px_10px_rgba(79,63,163,0.06)]"
+      >
+        <span className="flex items-center gap-2.5">
+          <span className="w-8 h-8 rounded-xl bg-white border border-[#E5DDF7] flex items-center justify-center text-[#5B3FD1] flex-shrink-0">
+            <BookOpen className="w-4 h-4" />
+          </span>
+          <span className="underline underline-offset-4 decoration-[#C4B5FD]">מדריך: מה מסוכן ולמה</span>
+        </span>
+        <ChevronLeft className="w-4 h-4 text-[#5B3FD1] flex-shrink-0" />
+      </button>
     </div>
   );
 }

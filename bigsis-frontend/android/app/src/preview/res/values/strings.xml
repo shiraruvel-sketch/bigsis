@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">האחות הגדולה (חדש)</string>
+    <string name="title_activity_main">האחות הגדולה (חדש)</string>
+    <string name="package_name">com.bigsis.app.preview</string>
+    <string name="custom_url_scheme">com.bigsis.app.preview</string>
+</resources>

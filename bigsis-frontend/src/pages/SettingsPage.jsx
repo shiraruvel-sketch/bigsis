@@ -62,7 +62,7 @@ export default function SettingsPage() {
 
       <ServerCard />
 
-      {notificationsSupported() && (
+      {!native && notificationsSupported() && (
         <Card className="p-4 flex items-center justify-between gap-3">
           <div>
             <div className="font-extrabold text-sm text-[#1E1B3A] flex items-center gap-2">
@@ -82,8 +82,7 @@ export default function SettingsPage() {
         </div>
         <p className="text-xs text-[#6B6584]">
           {native && "ההודעות נקראות מההתראות רק משיחות עם מי שברשימה, ורק כשההגנה פעילה. "}
-          השרת לא שומר שיחות. במכשיר נשמרים רק: שמות השיחות במעקב, רמת הסיכון והדפוסים שזוהו, אנשי החירום וההגדרות.
-          תוכן הודעות לא נשמר אף פעם.
+          השרת לא שומר שיחות. במכשיר שלך בלבד נשמרים: שמות השיחות במעקב, תיעוד התראות שזוהו (כולל ציטוט ההודעה להפקת דוח PDF), אנשי החירום וההגדרות.
         </p>
         {!native && (
           <Button variant="soft" size="sm" onClick={() => { restoreDemoContacts(); showToast("שיחות הדוגמה הוחזרו"); }}>

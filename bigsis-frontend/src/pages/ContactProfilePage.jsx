@@ -113,9 +113,14 @@ export default function ContactProfilePage({ id }) {
             {contact.incidents.slice(0, 6).map((i) => (
               <li key={i.at} className="flex items-start gap-2.5">
                 <RiskDot className={`w-2.5 h-2.5 mt-1.5 ${riskMeta(i.level).dotBg}`} />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold text-[#1E1B3A] leading-snug">{i.title || "התראה"}</div>
-                  <div className="text-[11px] text-[#6B6584]">
+                  {i.quote && (
+                    <p className="text-xs text-[#433E59] mt-1 bg-[#F8F6FD] border-r-2 border-[#5B3FD1] rounded-lg px-2.5 py-1 line-clamp-2">
+                      ״{i.quote}״
+                    </p>
+                  )}
+                  <div className="text-[11px] text-[#6B6584] mt-0.5">
                     {formatStamp(i.at)}{i.platform ? ` · ${platformLabel(i.platform)}` : ""}
                   </div>
                 </div>
@@ -178,9 +183,9 @@ export default function ContactProfilePage({ id }) {
         <div>
           <div className="font-bold text-sm text-[#3B2F7E] flex items-center gap-1.5">
             <Lock className="w-4 h-4" />
-            <span>התוכן של השיחות לא נשמר</span>
+            <span>הנתונים נשמרים רק בטלפון שלך</span>
           </div>
-          <p className="text-xs text-[#5E547A] mt-1">רק הסיכום הזה נשאר, ורק בטלפון שלך.</p>
+          <p className="text-xs text-[#5E547A] mt-1">כלום לא נשמר בשרת — רק הסיכום ותיעוד ההתראות אצלך במכשיר.</p>
           <p className="text-xs font-bold text-[#5B3FD1] mt-2">לפתיחת הסיכום ושליחה למבוגר שאת סומכת עליו</p>
         </div>
         <ChevronLeft className="w-5 h-5 text-[#5B3FD1] flex-shrink-0" />
@@ -224,7 +229,7 @@ export default function ContactProfilePage({ id }) {
 
       <Button variant="danger" size="lg" onClick={() => openAuthority({ contactId: contact.id })}>
         <Phone className="w-4 h-4" />
-        <span>התקשר לגורם מוסמך</span>
+        <span>התקשרי לגורם מוסמך</span>
       </Button>
 
       {showSummary && <ContactSummaryModal contact={contact} onClose={() => setShowSummary(false)} />}

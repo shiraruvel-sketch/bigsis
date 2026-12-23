@@ -15,19 +15,19 @@ export async function renderReportPdf(container) {
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
   const w = pdf.internal.pageSize.getWidth();
   const h = pdf.internal.pageSize.getHeight();
-  pdf.setProperties({ title: "דוח תיעוד אירועים – האחות הגדולה", creator: "BigSis", subject: "Incident report" });
+  pdf.setProperties({ title: "דוח תיעוד אירוע · אחות גדולה חכמה", creator: "אחות גדולה חכמה", subject: "דוח תיעוד אירוע" });
 
   // Each page is copied into a fixed, untransformed box at (0,0) for the capture: the preview is
   // scaled and scrolled, and the foreignObject renderer captures relative to the element's position.
   const stage = document.createElement("div");
-  stage.id = "__bigsis_report_stage";
+  stage.id = "__report_pdf_stage";
   Object.assign(stage.style, {
     position: "fixed", left: "0", top: "0", width: `${PAGE_W}px`, height: `${PAGE_H}px`,
     zIndex: "-1", pointerEvents: "none", direction: "rtl", background: "#fff",
   });
   // html2canvas draws text a few px low in small fixed-height badges (circle numbers, chips).
   const nudge = document.createElement("style");
-  nudge.textContent = `#${"__bigsis_report_stage"} [data-nudge] { position: relative; top: -4px; }`;
+  nudge.textContent = `#__report_pdf_stage [data-nudge] { position: relative; top: -4px; }`;
   document.body.appendChild(stage);
   document.head.appendChild(nudge);
   try {

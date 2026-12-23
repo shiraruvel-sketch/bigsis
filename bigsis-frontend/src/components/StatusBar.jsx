@@ -11,7 +11,7 @@ export default function StatusBar() {
   const { dot, label } = settings.demoMode
     ? { dot: "bg-[#F59E0B]", label: "מצב דמו מקומי" }
     : connection.state === "online"
-    ? { dot: "bg-[#10B981]", label: "מחובר לשרת" }
+    ? { dot: "bg-[#10B981]", label: "מחוברת לשרת" }
     : connection.state === "offline"
     ? { dot: "bg-[#E11D48]", label: "השרת לא זמין" }
     : { dot: "bg-[#5B3FD1] animate-pulse", label: "בודקת חיבור..." };

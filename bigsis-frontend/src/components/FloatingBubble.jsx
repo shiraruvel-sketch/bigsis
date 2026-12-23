@@ -183,9 +183,11 @@ export default function FloatingBubble({ result, onOpen, onDismiss }) {
         </div>
         <div className="bg-white/95 backdrop-blur rounded-2xl px-3.5 py-2.5 shadow-lg text-right flex-1 border border-[#EFEBF8] min-w-0">
           <span className={`font-extrabold text-xs ${risk.badgeText}`}>
-            {result.risk_level === "high" ? "הודעה חריגה. " : "לשים לב. "}
+            {result.risk_level === "high" ? "סיכון גבוה" : "לשים לב"}
           </span>
-          <span className="text-xs text-[#1E1B3A] font-medium">{result.title}</span>
+          {result.title && result.title.trim() !== (result.risk_level === "high" ? "סיכון גבוה" : "לשים לב") && (
+            <span className="text-xs text-[#1E1B3A] font-medium"> · {result.title}</span>
+          )}
           <div className="text-[10px] text-[#6B6584] mt-0.5">לחצי לפרטים · גררי למטה כדי להסתיר</div>
         </div>
       </div>

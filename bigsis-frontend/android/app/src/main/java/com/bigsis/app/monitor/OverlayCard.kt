@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -14,13 +16,21 @@ import android.widget.TextView
 import android.widget.Toast
 import com.bigsis.app.monitor.OverlayController.dp
 import com.bigsis.app.monitor.OverlayController.rounded
+import java.util.concurrent.Executors
 
 /**
- * The alert card, built only from the server response — no extra network call. Fixed order
- * (same as src/components/ExplanationCard.jsx):
- *   1. alert type title  2. the quoted message  3. why it was flagged  4. how to handle it
- *   5. actions: suggested replies (copy) → block → 105 on WhatsApp → emergency contact
- * A sender on trial also gets "add to permanent monitoring".
+ * The floating alert card, built only from the server response — no extra network call.
+ *
+ * Layout:
+ *  - Sticky/Fixed Header (outside ScrollView) with a 48dp×48dp ✕ close button that cleanly
+ *    dismisses the overlay at any scroll position.
+ *  - Scrollable 4-step body with clean hairline dividers and breathing room:
+ *      1. מה נכתב (prominent quote bubble)
+ *      2. למה זה סומן
+ *      3. איך להתמודד
+ *      4. מה אפשר לעשות עכשיו (replies, block, 105 WhatsApp, emergency contact, PDF report)
+ *  - Sticky bottom Chrome-style download banner shown immediately after saving a PDF report,
+ *    allowing one-tap open via FileProvider without leaving the overlay flow.
  */
 class OverlayCard(
     private val ctx: Context,
@@ -31,121 +41,190 @@ class OverlayCard(
     private val body = Color.parseColor("#35304D")
     private val muted = Color.parseColor("#6B6584")
     private val purple = Color.parseColor("#4F3FA3")
+    private val purpleDark = Color.parseColor("#2E2468")
+    private val accent = Color.parseColor("#5B3FD1")
     private val soft = Color.parseColor("#F4F0FC")
+    private val dividerColor = Color.parseColor("#EFEBF8")
+    private val quoteBg = Color.parseColor("#F4F0FC")
+    private val quoteBorder = Color.parseColor("#D9CEF5")
     private val redText = Color.parseColor("#BE123C")
+    private val greenCheck = Color.parseColor("#10B981")
 
     private val r = alert.result
     private val high = r.riskLevel == "high"
+    private val main = Handler(Looper.getMainLooper())
+
+    private var bannerSlot: FrameLayout? = null
+    private var hideBannerRunnable: Runnable? = null
 
     fun build(): View {
-        val column = LinearLayout(ctx).apply {
+        val bodyColumn = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(ctx, 20), dp(ctx, 18), dp(ctx, 20), dp(ctx, 16))
+            setPadding(dp(ctx, 20), dp(ctx, 14), dp(ctx, 20), dp(ctx, 18))
         }
-        // 1. Alert type
-        column.addView(header())
-        if (alert.onTrial) column.addView(promoteRow(), lp(top = 12))
 
-        var n = 1
-        // 2. What was said
-        if (alert.quote.isNotEmpty()) {
-            column.addView(sectionTitle(n++, "מה נכתב"), lp(top = 14))
-            column.addView(quoteBlock(alert.quote), lp(top = 6))
+        if (alert.onTrial) {
+            bodyColumn.addView(promoteRow(), lp(bottom = 14))
         }
-        // 3. Why it was flagged
-        column.addView(sectionTitle(n++, "למה זה סומן"), lp(top = 14))
-        if (r.explanation.isNotEmpty()) column.addView(text(r.explanation, 14f, body), lp(top = 6))
-        if (r.patterns.isNotEmpty()) column.addView(patternsSection(), lp(top = 4))
-        // 4. How to handle it
-        column.addView(sectionTitle(n++, "איך להתמודד"), lp(top = 14))
-        Coping.tipsFor(r.patterns, r.riskLevel).forEach { column.addView(text("✓  $it", 13f, body), lp(top = 6)) }
 
-        // 5. Actions, in this exact order
-        column.addView(sectionTitle(n, "מה אפשר לעשות עכשיו"), lp(top = 16))
+        // 1. What was written (prominent, distinct quote bubble)
+        bodyColumn.addView(sectionTitle(1, "מה נכתב"))
+        bodyColumn.addView(quoteBlock(alert.quote), lp(top = 8))
+
+        // 2. Why it was flagged
+        bodyColumn.addView(hairlineDivider())
+        bodyColumn.addView(sectionTitle(2, "למה זה סומן"))
+        if (r.explanation.isNotEmpty()) {
+            bodyColumn.addView(text(r.explanation, 14f, body), lp(top = 8))
+        }
+        if (r.patterns.isNotEmpty()) {
+            bodyColumn.addView(patternsSection(), lp(top = 6))
+        }
+
+        // 3. How to handle it
+        bodyColumn.addView(hairlineDivider())
+        bodyColumn.addView(sectionTitle(3, "איך להתמודד"))
+        Coping.tipsFor(r.patterns, r.riskLevel).forEach { tip ->
+            bodyColumn.addView(tipRow(tip), lp(top = 7))
+        }
+
+        // 4. What can be done now
+        bodyColumn.addView(hairlineDivider())
+        bodyColumn.addView(sectionTitle(4, "מה אפשר לעשות עכשיו"))
         if (r.replies.isNotEmpty()) {
-            column.addView(text("תשובות מוכנות — העתקה בלחיצה:", 11.5f, muted, bold = true), lp(top = 6))
-            r.replies.forEach { column.addView(replyRow(it), lp(top = 6)) }
+            bodyColumn.addView(text("תשובות מוכנות — העתקה בלחיצה:", 11.5f, muted, bold = true), lp(top = 8))
+            r.replies.forEach { bodyColumn.addView(replyRow(it), lp(top = 6)) }
         }
-        column.addView(blockSection(), lp(top = 10))
-        column.addView(button("פנייה למוקד 105 בוואטסאפ", Color.parseColor("#ECFDF5"), Color.parseColor("#065F46")) {
+        bodyColumn.addView(blockSection(), lp(top = 10))
+        bodyColumn.addView(button("פנייה למוקד 105 בוואטסאפ", Color.parseColor("#ECFDF5"), Color.parseColor("#065F46")) {
             host.leave()
             DeviceActions.openHotlineWhatsApp(ctx)
         }, lp(top = 8))
-        column.addView(emergencySection(), lp(top = 8))
+        bodyColumn.addView(emergencySection(), lp(top = 8))
 
-        column.addView(link("לתעד את השיחה ולשמור כ-PDF") { document() }.apply { gravity = Gravity.CENTER }, lp(top = 12))
-        column.addView(
+        val docBtn = outlinedButton("לתעד את השיחה ולשמור כ-PDF") {}
+        docBtn.setOnClickListener { generatePdfFromOverlay(docBtn) }
+        bodyColumn.addView(docBtn, lp(top = 10))
+
+        bodyColumn.addView(
             text("את לא חייבת להחליט עכשיו. אפשר לצאת מהשיחה בכל רגע.", 11.5f, muted).apply { gravity = Gravity.CENTER },
-            lp(top = 4),
+            lp(top = 12),
         )
-        val footer = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        if (alert.contactId != "demo") {
+            val footer = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            footer.addView(link("לפרופיל באפליקציה") {
+                host.leave()
+                DeviceActions.openApp(ctx, "/contact/${alert.contactId}")
+            })
+            bodyColumn.addView(footer, lp(top = 4))
         }
-        footer.addView(link("לפרופיל באפליקציה") {
-            host.leave()
-            DeviceActions.openApp(ctx, "/contact/${alert.contactId}")
-        })
-        footer.addView(text("·", 12f, muted).apply { setPadding(dp(ctx, 8), 0, dp(ctx, 8), 0) })
-        footer.addView(link("סגירת ההתראה") { host.closeAll() })
-        column.addView(footer, lp(top = 6))
 
-        val scroll = MaxHeightScrollView(ctx, (ctx.resources.displayMetrics.heightPixels * 0.72).toInt()).apply {
-            isVerticalScrollBarEnabled = false
-            addView(column)
+        // Scrollable area sits strictly BELOW the sticky header and ABOVE the sticky download banner.
+        val maxScrollPx = (ctx.resources.displayMetrics.heightPixels * 0.58).toInt()
+        val scroll = MaxHeightScrollView(ctx, maxScrollPx).apply {
+            isVerticalScrollBarEnabled = true
+            addView(bodyColumn)
         }
-        return FrameLayout(ctx).apply {
+
+        val banner = FrameLayout(ctx).apply {
+            visibility = View.GONE
+            setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 12))
+        }
+        bannerSlot = banner
+
+        return LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = rounded(Color.WHITE, 28f, ctx, stroke = Color.parseColor("#EFEBF8"))
+            background = rounded(Color.WHITE, 28f, ctx, stroke = dividerColor)
             elevation = dp(ctx, 14).toFloat()
-            addView(scroll)
+            clipToOutline = true
+
+            // Sticky/Fixed Header (never scrolls away)
+            addView(stickyHeader())
+            addView(View(ctx).apply { setBackgroundColor(dividerColor) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1)))
+            addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    hideBannerRunnable?.let { main.removeCallbacks(it) }
+                    hideBannerRunnable = null
+                }
+            })
         }
     }
 
-    // ---------------------------------------------------------------- sections
+    // ---------------------------------------------------------------- sticky header & dividers
 
-    private fun header(): View {
+    private fun stickyHeader(): View {
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(ctx, 18), dp(ctx, 14), dp(ctx, 12), dp(ctx, 12))
         }
         val badge = FrameLayout(ctx).apply {
             val box = TextView(ctx).apply {
                 text = "✓"
                 setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#3B2F7E"), Color.parseColor("#6348C9")),
                 ).apply { cornerRadius = dp(ctx, 14).toFloat() }
             }
-            addView(box, FrameLayout.LayoutParams(dp(ctx, 46), dp(ctx, 46)).apply { setMargins(dp(ctx, 4), dp(ctx, 4), 0, 0) })
+            addView(box, FrameLayout.LayoutParams(dp(ctx, 44), dp(ctx, 44)).apply { setMargins(dp(ctx, 4), dp(ctx, 4), 0, 0) })
             addView(View(ctx).apply {
                 background = OverlayController.circleBg(OverlayController.riskColor(r.riskLevel), Color.WHITE, 2)
-            }, FrameLayout.LayoutParams(dp(ctx, 15), dp(ctx, 15), Gravity.TOP or Gravity.END))
+            }, FrameLayout.LayoutParams(dp(ctx, 14), dp(ctx, 14), Gravity.TOP or Gravity.END))
         }
         row.addView(badge)
+
+        val severityLabel = if (high) "סיכון גבוה" else "לשים לב"
+        val resolvedTitle = r.title.trim().ifEmpty { if (high) "הודעה חריגה" else "שווה לשים לב" }
         val titles = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(ctx, 12), 0, dp(ctx, 8), 0)
-            addView(text("● ${if (high) "הודעה חריגה · סיכון גבוה" else "שווה לשים לב"}", 11.5f, if (high) redText else Color.parseColor("#B45309"), bold = true))
-            addView(text(r.title.ifBlank { if (high) "הודעה חריגה" else "שווה לשים לב" }, 18f, ink, bold = true))
+            setPadding(dp(ctx, 12), 0, dp(ctx, 6), 0)
+            addView(text("● $severityLabel", 11.5f, if (high) redText else Color.parseColor("#B45309"), bold = true))
+            addView(text(resolvedTitle, 17.5f, ink, bold = true))
             val where = alert.platform?.let { " · ${it.label}" } ?: ""
             addView(text("${alert.contactName}$where", 12f, muted))
         }
         row.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        row.addView(TextView(ctx).apply {
-            text = "✕"
-            contentDescription = "סגירה"
-            setTextColor(Color.parseColor("#3B2F7E"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            gravity = Gravity.CENTER
-            background = OverlayController.circleBg(soft)
-            setOnClickListener { host.collapse() }
-        }, LinearLayout.LayoutParams(dp(ctx, 36), dp(ctx, 36)))
+
+        // 48dp x 48dp touch target close button, pinned in sticky header; cleanly removes overlay.
+        val closeButton = FrameLayout(ctx).apply {
+            contentDescription = "סגירת ההתראה"
+            isClickable = true
+            isFocusable = true
+            val visual = TextView(ctx).apply {
+                text = "✕"
+                setTextColor(purpleDark)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                background = OverlayController.circleBg(soft, stroke = quoteBorder, strokeDp = 1)
+            }
+            addView(visual, FrameLayout.LayoutParams(dp(ctx, 40), dp(ctx, 40), Gravity.CENTER))
+            setOnClickListener { host.closeAll() }
+        }
+        row.addView(closeButton, LinearLayout.LayoutParams(dp(ctx, 48), dp(ctx, 48)))
         return row
     }
+
+    private fun hairlineDivider(): View = View(ctx).apply {
+        setBackgroundColor(dividerColor)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 1)).apply {
+            topMargin = dp(ctx, 16)
+            bottomMargin = dp(ctx, 14)
+        }
+    }
+
+    // ---------------------------------------------------------------- sections
 
     /** A first-time sender on trial: one tap to keep monitoring them permanently. */
     private fun promoteRow(): View {
@@ -155,8 +234,10 @@ class OverlayCard(
             setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
             background = rounded(soft, 16f, ctx)
         }
-        row.addView(text("זה איש קשר חדש שנמצא בליווי זמני.", 12f, Color.parseColor("#3B2F7E")),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(
+            text("זה איש קשר חדש שנמצא בליווי זמני.", 12f, Color.parseColor("#3B2F7E")),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+        )
         val btn = smallButton("להוסיף למעקב קבוע") {}
         btn.setOnClickListener {
             BigSisStore.promote(ctx, alert.contactId)
@@ -173,22 +254,55 @@ class OverlayCard(
         gravity = Gravity.CENTER_VERTICAL
         addView(TextView(ctx).apply {
             text = n.toString()
-            setTextColor(Color.parseColor("#5B3FD1"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+            setTextColor(accent)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = OverlayController.circleBg(soft)
-        }, LinearLayout.LayoutParams(dp(ctx, 20), dp(ctx, 20)).apply { marginEnd = dp(ctx, 6) })
-        addView(text(title, 13.5f, ink, bold = true))
+            background = OverlayController.circleBg(soft, stroke = quoteBorder, strokeDp = 1)
+        }, LinearLayout.LayoutParams(dp(ctx, 22), dp(ctx, 22)).apply { marginEnd = dp(ctx, 8) })
+        addView(text(title, 14.5f, ink, bold = true))
     }
 
-    private fun quoteBlock(quote: String): View = FrameLayout(ctx).apply {
-        background = rounded(Color.parseColor("#F8F6FD"), 12f, ctx)
-        val bar = View(ctx).apply { setBackgroundColor(Color.parseColor("#5B3FD1")) }
-        addView(bar, FrameLayout.LayoutParams(dp(ctx, 3), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
-        addView(text("״${quote.take(600)}״", 14f, ink).apply {
-            setPadding(dp(ctx, 14), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10))
+    /** Prominent, visually distinct quote bubble for step 1 ("מה נכתב"). */
+    private fun quoteBlock(rawQuote: String): View {
+        val clean = rawQuote.trim()
+        return FrameLayout(ctx).apply {
+            background = rounded(quoteBg, 16f, ctx, stroke = quoteBorder)
+            val bar = View(ctx).apply {
+                background = rounded(accent, 4f, ctx)
+            }
+            addView(
+                bar,
+                FrameLayout.LayoutParams(dp(ctx, 4), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START).apply {
+                    topMargin = dp(ctx, 6)
+                    bottomMargin = dp(ctx, 6)
+                },
+            )
+            val content = if (clean.isNotEmpty()) {
+                text("״${clean.take(600)}״", 14.5f, ink, bold = false)
+            } else {
+                text("ציטוט ההודעה אינו זמין להצגה.", 12.5f, muted).apply {
+                    setTypeface(null, Typeface.ITALIC)
+                }
+            }
+            content.setPadding(dp(ctx, 16), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+            addView(content)
+        }
+    }
+
+    private fun tipRow(tip: String): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.TOP
+        addView(TextView(ctx).apply {
+            text = "✓"
+            setTextColor(greenCheck)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, 0, 0)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginEnd = dp(ctx, 8)
         })
+        addView(text(tip, 13.5f, body), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     }
 
     /** No app can block inside another app: open the exact chat + show the steps for this app. */
@@ -270,10 +384,12 @@ class OverlayCard(
                 setPadding(dp(ctx, 10), 0, dp(ctx, 6), 0)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(smallButton("חיוג") { host.leave(); DeviceActions.dial(ctx, c.phone) })
-            row.addView(smallButton("הודעה") { host.leave(); DeviceActions.sms(ctx, c.phone) },
+            row.addView(
+                smallButton("הודעה") { host.leave(); DeviceActions.sms(ctx, c.phone) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                     marginStart = dp(ctx, 6)
-                })
+                },
+            )
             list.addView(row, lp(top = 6))
         }
         list.addView(text("ההודעה: ״${DeviceActions.HELP_MESSAGE}״ — בלי שום תוכן מהשיחה.", 11f, muted), lp(top = 4))
@@ -290,7 +406,7 @@ class OverlayCard(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(ctx, 14), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6))
-            background = rounded(Color.parseColor("#F8F6FD"), 22f, ctx, stroke = Color.parseColor("#EFEBF8"))
+            background = rounded(Color.parseColor("#F8F6FD"), 22f, ctx, stroke = dividerColor)
         }
         row.addView(text(reply, 12.5f, body), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val copy = smallButton("העתקה") {}
@@ -303,21 +419,82 @@ class OverlayCard(
         return row
     }
 
-    /** The PDF report is built by the app from this alert (title, quote, why, coping — no replies). */
-    private fun document() {
-        if (alert.contactId == "demo") {
-            Toast.makeText(ctx, "בהתראת דוגמה אין שיחה לתעד", Toast.LENGTH_SHORT).show()
-            return
+    // ---------------------------------------------------------------- overlay PDF + instant open banner
+
+    /** Generates the PDF directly inside the overlay (preserving alert.quote) and shows an instant-open banner. */
+    private fun generatePdfFromOverlay(triggerBtn: TextView) {
+        triggerBtn.isEnabled = false
+        triggerBtn.text = "מכינה דוח PDF..."
+        pdfExecutor.execute {
+            val saved = OverlayReportPdf.generateAndSave(ctx, alert)
+            main.post {
+                triggerBtn.isEnabled = true
+                triggerBtn.text = "לתעד את השיחה ולשמור כ-PDF"
+                if (saved != null) {
+                    showSavedBanner(saved)
+                } else {
+                    Toast.makeText(ctx, "לא הצלחתי לשמור את הדוח כרגע. אפשר לצלם מסך.", Toast.LENGTH_LONG).show()
+                }
+            }
         }
-        host.leave()
-        DeviceActions.openApp(ctx, "/contact/${alert.contactId}?report=1")
+    }
+
+    private fun showSavedBanner(saved: DeviceActions.SavedFile) {
+        val slot = bannerSlot ?: return
+        hideBannerRunnable?.let { main.removeCallbacks(it) }
+
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(ctx, 14), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
+            background = rounded(ink, 18f, ctx)
+            elevation = dp(ctx, 4).toFloat()
+        }
+        val labels = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(text("✓ הדוח נשמר בהצלחה", 13f, Color.WHITE, bold = true))
+            addView(text(saved.location, 11f, Color.parseColor("#D8D3EC")))
+        }
+        bar.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(ctx, 8)
+        })
+
+        val openBtn = TextView(ctx).apply {
+            text = "פתחי דוח"
+            setTextColor(purpleDark)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            minHeight = dp(ctx, 40)
+            setPadding(dp(ctx, 14), dp(ctx, 8), dp(ctx, 14), dp(ctx, 8))
+            background = rounded(Color.WHITE, 12f, ctx)
+            setOnClickListener {
+                hideBannerRunnable?.let { main.removeCallbacks(it) }
+                slot.visibility = View.GONE
+                host.closeAll()
+                DeviceActions.openSavedFile(ctx, saved.filePath, saved.mime)
+            }
+        }
+        bar.addView(openBtn)
+
+        slot.removeAllViews()
+        slot.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        slot.visibility = View.VISIBLE
+
+        val hide = Runnable { slot.visibility = View.GONE }
+        hideBannerRunnable = hide
+        main.postDelayed(hide, BANNER_MS)
     }
 
     // ---------------------------------------------------------------- view helpers
 
-    private fun lp(top: Int = 0) = LinearLayout.LayoutParams(
+    private fun lp(top: Int = 0, bottom: Int = 0) = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply { topMargin = dp(ctx, top) }
+    ).apply {
+        topMargin = dp(ctx, top)
+        bottomMargin = dp(ctx, bottom)
+    }
 
     private fun text(s: String, sp: Float, color: Int, bold: Boolean = false) = TextView(ctx).apply {
         text = s
@@ -326,7 +503,7 @@ class OverlayCard(
         if (bold) typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.START
         textDirection = View.TEXT_DIRECTION_RTL
-        setLineSpacing(0f, 1.15f)
+        setLineSpacing(0f, 1.2f)
     }
 
     private fun button(label: String, bg: Int, fg: Int, onClick: () -> Unit) = TextView(ctx).apply {
@@ -335,8 +512,21 @@ class OverlayCard(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 12))
+        minHeight = dp(ctx, 44)
+        setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
         background = rounded(bg, 16f, ctx)
+        setOnClickListener { onClick() }
+    }
+
+    private fun outlinedButton(label: String, onClick: () -> Unit) = TextView(ctx).apply {
+        text = label
+        setTextColor(purple)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        minHeight = dp(ctx, 44)
+        setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
+        background = rounded(Color.parseColor("#FBFAFF"), 16f, ctx, stroke = quoteBorder)
         setOnClickListener { onClick() }
     }
 
@@ -353,10 +543,15 @@ class OverlayCard(
 
     private fun link(label: String, onClick: () -> Unit) = TextView(ctx).apply {
         text = label
-        setTextColor(Color.parseColor("#5B3FD1"))
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        setTextColor(accent)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
         typeface = Typeface.DEFAULT_BOLD
-        setPadding(0, dp(ctx, 6), 0, dp(ctx, 6))
+        setPadding(dp(ctx, 8), dp(ctx, 8), dp(ctx, 8), dp(ctx, 8))
         setOnClickListener { onClick() }
+    }
+
+    companion object {
+        private const val BANNER_MS = 7_500L
+        private val pdfExecutor = Executors.newSingleThreadExecutor()
     }
 }

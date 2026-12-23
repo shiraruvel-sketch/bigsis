@@ -16,10 +16,19 @@ import { BrandBadge, CloseButton, RiskDot } from "./ui";
  *   5. actions: suggested replies (copy) → block → 105 on WhatsApp → emergency contact
  * `quote` and `report.incidents` live in RAM only.
  */
-export default function ExplanationCard({ result, quote, contact, platform, onClose, report, onCopyReply }) {
+export default function ExplanationCard({ result, quote, contact, platform, onClose, report, onCopyReply, stickyHeader = false }) {
   const isRisky = result.is_risky && result.risk_level !== "none";
   return isRisky ? (
-    <RiskCard result={result} quote={quote} contact={contact} platform={platform} onClose={onClose} report={report} onCopyReply={onCopyReply} />
+    <RiskCard
+      result={result}
+      quote={quote}
+      contact={contact}
+      platform={platform}
+      onClose={onClose}
+      report={report}
+      onCopyReply={onCopyReply}
+      stickyHeader={stickyHeader}
+    />
   ) : (
     <SafeCard onClose={onClose} />
   );
@@ -48,19 +57,21 @@ function SafeCard({ onClose }) {
   );
 }
 
-function Section({ n, title, children }) {
+function Section({ n, title, first = false, children }) {
   return (
-    <section className="pt-3 mt-3 border-t border-[#F2EEF9]">
-      <div className="text-[13px] font-extrabold text-[#1E1B3A] mb-1.5 flex items-center gap-1.5">
-        <span className="w-5 h-5 rounded-full bg-[#F4F0FC] text-[#5B3FD1] text-[11px] flex items-center justify-center">{n}</span>
-        {title}
+    <section className={first ? "pt-1" : "pt-4 mt-4 border-t border-[#EFEBF8]"}>
+      <div className="text-[14px] font-extrabold text-[#1E1B3A] mb-2 flex items-center gap-2">
+        <span className="w-[22px] h-[22px] rounded-full bg-[#F4F0FC] border border-[#D9CEF5] text-[#5B3FD1] text-[11px] flex items-center justify-center flex-shrink-0">
+          {n}
+        </span>
+        <span>{title}</span>
       </div>
       {children}
     </section>
   );
 }
 
-function RiskCard({ result, quote, contact, platform, onClose, report, onCopyReply }) {
+function RiskCard({ result, quote, contact, platform, onClose, report, onCopyReply, stickyHeader = false }) {
   const { emergencyContacts, promoteContact } = useAppData();
   const { navigate } = useRouter();
   const { copyText, generateReport, isGeneratingReport, showToast } = useUi();
@@ -69,7 +80,9 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
   const [showPicker, setShowPicker] = useState(false);
   const [showBlock, setShowBlock] = useState(false);
   const risk = riskMeta(result.risk_level);
-  const headline = result.risk_level === "high" ? "הודעה חריגה" : "שווה לשים לב";
+  const fallbackTitle = result.risk_level === "high" ? "הודעה חריגה" : "שווה לשים לב";
+  const displayTitle = (result.title || "").trim() || fallbackTitle;
+  const cleanQuote = typeof quote === "string" ? quote.trim() : "";
   const coping = copingFor(result.detected_patterns, result.risk_level, 3);
   const app = platform || contact?.platforms?.[0] || "";
   const onTrial = contact && (contact.status === "trial" || contact.status === "undecided");
@@ -86,29 +99,43 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
     else navigate("/emergency");
   };
 
-  return (
-    <div className="bg-white rounded-[28px] p-5 shadow-[0_14px_40px_rgba(30,27,58,0.12)] border border-[#EFEBF8] text-right">
-      {/* 1. Alert type */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-3 min-w-0">
-          <BrandBadge dotClass={risk.dotBg} />
-          <div className="min-w-0">
-            <div className={`text-[11px] font-extrabold ${risk.badgeText} flex items-center gap-1`}>
-              <RiskDot className={`w-1.5 h-1.5 ${risk.dotBg}`} /> {headline} · {risk.label}
-            </div>
-            <h3 className="font-extrabold text-[17px] text-[#1E1B3A] leading-tight mt-0.5">{result.title || headline}</h3>
-            {contact && (
-              <p className="text-[11px] text-[#6B6584] mt-0.5 truncate">
-                {contact.name}{app ? ` · ${platformLabel(app)}` : ""}
-              </p>
-            )}
+  const headerContent = (
+    <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center gap-3 min-w-0">
+        <BrandBadge dotClass={risk.dotBg} />
+        <div className="min-w-0">
+          <div className={`text-[11px] font-extrabold ${risk.badgeText} flex items-center gap-1`}>
+            <RiskDot className={`w-1.5 h-1.5 ${risk.dotBg}`} /> {risk.label}
           </div>
+          <h3 className="font-extrabold text-[17px] text-[#1E1B3A] leading-tight mt-0.5">{displayTitle}</h3>
+          {contact && (
+            <p className="text-[11px] text-[#6B6584] mt-0.5 truncate">
+              {contact.name}{app ? ` · ${platformLabel(app)}` : ""}
+            </p>
+          )}
         </div>
-        {onClose && <CloseButton onClick={onClose} />}
       </div>
+      {onClose && (
+        stickyHeader ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="סגירת ההתראה"
+            className="w-11 h-11 rounded-full bg-[#F4F0FC] border border-[#D9CEF5] flex items-center justify-center text-[#2E2468] hover:bg-[#EAE3FA] transition flex-shrink-0"
+          >
+            <span aria-hidden="true" className="text-base font-extrabold leading-none">✕</span>
+          </button>
+        ) : (
+          <CloseButton onClick={onClose} />
+        )
+      )}
+    </div>
+  );
 
+  const bodyContent = (
+    <>
       {onTrial && (
-        <div className="mt-3 bg-[#F4F0FC] rounded-2xl p-3 flex items-center gap-2">
+        <div className="mb-4 bg-[#F4F0FC] rounded-2xl p-3 flex items-center gap-2">
           <p className="text-[11px] text-[#3B2F7E] leading-snug flex-1">
             {contact.status === "trial" ? "זה איש קשר חדש שנמצא בליווי זמני." : "עדיין לא החלטת לגבי איש הקשר הזה."}
           </p>
@@ -125,17 +152,21 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
         </div>
       )}
 
-      {/* 2. What was said */}
-      {quote && (
-        <Section n="1" title="מה נכתב">
-          <blockquote className="bg-[#F8F6FD] border-r-[3px] border-[#5B3FD1] rounded-xl px-3.5 py-2.5 text-sm text-[#1E1B3A] leading-relaxed">
-            ״{quote}״
+      {/* 1. What was said */}
+      <Section n="1" title="מה נכתב" first>
+        {cleanQuote ? (
+          <blockquote className="bg-[#F4F0FC] border border-[#D9CEF5] border-r-4 border-r-[#5B3FD1] rounded-2xl px-4 py-3 text-[14.5px] text-[#1E1B3A] leading-relaxed">
+            ״{cleanQuote}״
           </blockquote>
-        </Section>
-      )}
+        ) : (
+          <p className="text-xs text-[#6B6584] italic bg-[#F8F6FD] rounded-2xl px-3.5 py-2.5">
+            נבדק מתוך צילום מסך (ללא טקסט מוקלד).
+          </p>
+        )}
+      </Section>
 
-      {/* 3. Why it was flagged */}
-      <Section n={quote ? "2" : "1"} title="למה זה סומן">
+      {/* 2. Why it was flagged */}
+      <Section n="2" title="למה זה סומן">
         {result.xray_explanation && <p className="text-sm text-[#35304D] leading-relaxed">{result.xray_explanation}</p>}
         {result.detected_patterns.length > 0 && (
           <>
@@ -143,7 +174,7 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
-              className="mt-1.5 text-xs font-semibold text-[#5B3FD1] flex items-center gap-1 hover:underline"
+              className="mt-2 text-xs font-semibold text-[#5B3FD1] flex items-center gap-1 hover:underline"
             >
               {expanded ? "פחות פרטים" : "להרחבה"}
               {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -159,9 +190,9 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
         )}
       </Section>
 
-      {/* 4. Coping strategies */}
-      <Section n={quote ? "3" : "2"} title="איך להתמודד">
-        <ul className="space-y-1.5">
+      {/* 3. Coping strategies */}
+      <Section n="3" title="איך להתמודד">
+        <ul className="space-y-2">
           {coping.map((t) => (
             <li key={t} className="flex items-start gap-2 text-[13px] text-[#35304D] leading-snug">
               <Check className="w-3.5 h-3.5 mt-0.5 text-[#10B981] flex-shrink-0" strokeWidth={3} />
@@ -171,8 +202,8 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
         </ul>
       </Section>
 
-      {/* 5. Actions, in this exact order */}
-      <Section n={quote ? "4" : "3"} title="מה אפשר לעשות עכשיו">
+      {/* 4. Actions, in this exact order */}
+      <Section n="4" title="מה אפשר לעשות עכשיו">
         <div className="space-y-2">
           {result.suggested_replies.length > 0 && (
             <div className="space-y-1.5">
@@ -219,14 +250,36 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
           type="button"
           onClick={() => generateReport(report)}
           disabled={isGeneratingReport}
-          className="mt-3 w-full text-xs font-bold text-[#5B3FD1] flex items-center justify-center gap-1.5 py-2 disabled:opacity-60"
+          className="mt-4 w-full min-h-[44px] rounded-2xl bg-[#FBFAFF] border border-[#D9CEF5] hover:bg-[#F4F0FC] text-xs font-bold text-[#4F3FA3] flex items-center justify-center gap-1.5 py-2.5 px-3 transition disabled:opacity-60"
         >
           {isGeneratingReport ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
           <span>לתעד את השיחה ולשמור כ-PDF</span>
         </button>
       )}
 
-      <p className="text-[11px] text-center text-[#7D7696] pt-1">את לא חייבת להחליט עכשיו. אפשר לצאת מהשיחה בכל רגע.</p>
+      <p className="text-[11px] text-center text-[#7D7696] pt-2">את לא חייבת להחליט עכשיו. אפשר לצאת מהשיחה בכל רגע.</p>
+    </>
+  );
+
+  return (
+    <div
+      className={
+        stickyHeader
+          ? "bg-white rounded-[28px] shadow-[0_14px_40px_rgba(30,27,58,0.16)] border border-[#EFEBF8] text-right flex flex-col max-h-[calc(100dvh-76px)] sm:max-h-[calc(100%-24px)] overflow-hidden"
+          : "bg-white rounded-[28px] p-5 shadow-[0_14px_40px_rgba(30,27,58,0.12)] border border-[#EFEBF8] text-right"
+      }
+    >
+      {stickyHeader ? (
+        <>
+          <div className="px-5 pt-4 pb-3 border-b border-[#EFEBF8] bg-white flex-shrink-0">{headerContent}</div>
+          <div className="flex-1 min-h-0 overflow-y-auto scroll-thin px-5 pt-3.5 pb-5">{bodyContent}</div>
+        </>
+      ) : (
+        <>
+          <div className="pb-3.5 mb-3.5 border-b border-[#EFEBF8]">{headerContent}</div>
+          {bodyContent}
+        </>
+      )}
 
       {showPicker && (
         <EmergencyPickerModal

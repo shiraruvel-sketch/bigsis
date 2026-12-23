@@ -35,8 +35,25 @@ export default function ReportModal() {
     setSaving(true);
     try {
       const blob = await renderReportPdf(docRef.current);
-      const where = await downloadBlob(reportFilename(report), blob);
-      showToast(where ? `הדוח נשמר כ-PDF: ${where}` : "לא הצלחתי לשמור קובץ. אפשר לצלם מסך.");
+      const saved = await downloadBlob(reportFilename(report), blob);
+      if (!saved) {
+        showToast("לא הצלחתי לשמור קובץ. אפשר לצלם מסך.");
+        return;
+      }
+      showToast({
+        message: "הדוח נשמר בהצלחה",
+        subtitle: saved.location,
+        actionLabel: "פתחי דוח",
+        duration: 7500,
+        onAction: async () => {
+          const status = await saved.open?.();
+          if (status === "no_app") {
+            showToast("לא נמצאה אפליקציה לקריאת PDF במכשיר. התקיני קורא PDF או פתחי מתיקיית ההורדות.");
+          } else if (status === "missing") {
+            showToast("קובץ הדוח לא נמצא במכשיר.");
+          }
+        },
+      });
     } catch {
       showToast("לא הצלחתי ליצור PDF כרגע. אפשר לצלם מסך.");
     } finally {
@@ -92,7 +109,7 @@ export default function ReportModal() {
           }}
         >
           <Phone className="w-4 h-4" />
-          <span>התקשר לגורם מוסמך</span>
+          <span>התקשרי לגורם מוסמך</span>
         </Button>
       </div>
     </Modal>
