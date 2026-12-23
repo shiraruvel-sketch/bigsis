@@ -394,6 +394,59 @@ def _filter_unmentioned_topic_replies(replies: List[str], normalized_current: st
     return filtered
 
 
+# תיקון דטרמיניסטי של תרגומית מאנגלית ("אני לא נוח עם...") והחלקות ללשון זכר בגוף ראשון בתגובות המוצעות
+_FIRST_PERSON_MASC_TO_FEM: Tuple[Tuple[str, str], ...] = (
+    ("מעדיף", "מעדיפה"),
+    ("מרגיש", "מרגישה"),
+    ("צריך", "צריכה"),
+    ("עוצר", "עוצרת"),
+    ("מעוניין", "מעוניינת"),
+    ("ממשיך", "ממשיכה"),
+    ("מפסיק", "מפסיקה"),
+    ("מקבל", "מקבלת"),
+    ("שולח", "שולחת"),
+    ("משתף", "משתפת"),
+    ("נפגש", "נפגשת"),
+    ("שומר", "שומרת"),
+    ("מסתיר", "מסתירה"),
+    ("חוסם", "חוסמת"),
+    ("עובר", "עוברת"),
+    ("נשאר", "נשארת"),
+    ("יכול", "יכולה"),
+    ("מוכן", "מוכנה"),
+    ("חושב", "חושבת"),
+    ("מסכים", "מסכימה"),
+)
+
+_REPLY_WORDING_REPLACEMENTS: Tuple[Tuple[re.Pattern, str], ...] = (
+    # תרגומית שבורה מאנגלית ("I'm not comfortable with..." -> "לא נוח לי עם...")
+    (re.compile(r"(?:^|(?<![א-ת])אני\s+)לא\s+מרגיש\s+ב?נוח(?![א-ת])"), "לא נוח לי"),
+    (re.compile(r"(?:^|(?<![א-ת])אני\s+)פחות\s+מרגיש\s+ב?נוח(?![א-ת])"), "פחות נוח לי"),
+    (re.compile(r"(?<![א-ת])אני\s+מרגיש\s+לא\s+ב?נוח(?![א-ת])"), "לא נוח לי"),
+    (re.compile(r"(?<![א-ת])אני\s+לא\s+ב?נוח(?:\s+לי)?(?![א-ת])"), "לא נוח לי"),
+    (re.compile(r"(?<![א-ת])אני\s+פחות\s+ב?נוח(?:\s+לי)?(?![א-ת])"), "פחות נוח לי"),
+    # החלקות ללשון זכר בגוף ראשון ("אני מעדיף", "אני לא מעוניין", וכן בפתיחת משפט בלי "אני")
+    *(
+        (
+            re.compile(rf"(?<![א-ת])אני(\s+(?:(?:לא|פחות|כבר)\s+)?){masc}(?![א-ת])"),
+            rf"אני\1{fem}",
+        )
+        for masc, fem in _FIRST_PERSON_MASC_TO_FEM
+    ),
+    (re.compile(r"(^|,\s+)((?:לא|פחות)\s+)?מעדיף(?![א-ת])"), r"\1\2מעדיפה"),
+    (re.compile(r"(^|,\s+)((?:לא|פחות)\s+)?מעוניין(?![א-ת])"), r"\1\2מעוניינת"),
+    (re.compile(r"(^|,\s+)לא\s+מקבל(?![א-ת])"), r"\1לא מקבלת"),
+)
+
+
+def _sanitize_reply_wording(reply: str) -> str:
+    """מתקן תרגומית מאנגלית ('אני לא נוח עם...') והחלקות ללשון זכר בגוף ראשון בתגובה מוצעת."""
+    fixed = (reply or "").strip()
+    for pattern, replacement in _REPLY_WORDING_REPLACEMENTS:
+        fixed = pattern.sub(replacement, fixed)
+    return re.sub(r"\s{2,}", " ", fixed).strip()
+
+
 # מניעת ניסוח שגוי כאילו המשתמשת שלחה את ההודעה ("ההודעה שלך כוללת...")
 _WRONG_SENDER_WORDING_REPLACEMENTS: Tuple[Tuple[re.Pattern, str], ...] = (
     (re.compile(r"בהודעה\s+שלך"), "בהודעה הזו"),
@@ -559,8 +612,11 @@ def normalize_analysis(
     else:
         fallback_pool = tuple(DEFAULT_SAFE_REPLIES)
 
+    sanitized_replies = _dedupe_clean_list(
+        [_sanitize_reply_wording(reply) for reply in result.suggested_replies]
+    )
     replies = _filter_unmentioned_topic_replies(
-        _dedupe_clean_list(result.suggested_replies),
+        sanitized_replies,
         normalized_current,
     )
     for fallback_reply in fallback_pool:

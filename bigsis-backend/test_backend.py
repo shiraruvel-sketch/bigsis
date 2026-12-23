@@ -726,3 +726,72 @@ def test_photo_and_meetup_replies_are_kept_when_actually_requested():
     assert "לעולם אל תציעי סירוב לתמונה, מפגש" in SYSTEM_PROMPT
 
 
+def test_reply_wording_sanitizes_broken_calques_and_masculine_first_person():
+    calque_model = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="החמאה מבוססת גיל",
+        xray_explanation="ההודעה הזו כוללת מחמאה מבוססת גיל שכדאי לעצור לגביה.",
+        detected_patterns=["הרעפת אהבה והחמאה מוגזמת"],
+        suggested_replies=[
+            "אני לא נוח עם מחמאות כאלה",
+            "אני פחות בנוח עם זה",
+            "אני לא בנוח.",
+        ],
+        suggest_documentation=False,
+    )
+    res_calque = normalize_analysis(calque_model, original_message="את בוגרת לגילך")
+    _assert_contract(res_calque, "medium")
+    assert res_calque.suggested_replies == [
+        "לא נוח לי עם מחמאות כאלה",
+        "פחות נוח לי עם זה",
+        "לא נוח לי.",
+    ]
+
+    masculine_model = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="החמאה מבוססת גיל",
+        xray_explanation="ההודעה הזו כוללת מחמאה מבוססת גיל שכדאי לעצור לגביה.",
+        detected_patterns=["הרעפת אהבה והחמאה מוגזמת"],
+        suggested_replies=[
+            "אני מעדיף שנשמור על שיחה רגילה",
+            "אני לא מרגיש בנוח עם הכיוון הזה",
+            "אני צריך לזוז עכשיו, אני עוצר כאן",
+        ],
+        suggest_documentation=False,
+    )
+    res_masc = normalize_analysis(masculine_model, original_message="את בוגרת לגילך")
+    _assert_contract(res_masc, "medium")
+    assert res_masc.suggested_replies == [
+        "אני מעדיפה שנשמור על שיחה רגילה",
+        "לא נוח לי עם הכיוון הזה",
+        "אני צריכה לזוז עכשיו, אני עוצרת כאן",
+    ]
+
+    feel_model = AnalyzeResponse(
+        is_risky=True,
+        risk_level="medium",
+        title="החמאה מבוססת גיל",
+        xray_explanation="ההודעה הזו כוללת מחמאה מבוססת גיל שכדאי לעצור לגביה.",
+        detected_patterns=["הרעפת אהבה והחמאה מוגזמת"],
+        suggested_replies=[
+            "אני מרגיש שזה פחות מתאים לי",
+            "אני פחות נוח.",
+            "מעדיף שנדבר על נושא אחר",
+        ],
+        suggest_documentation=False,
+    )
+    res_feel = normalize_analysis(feel_model, original_message="את בוגרת לגילך")
+    _assert_contract(res_feel, "medium")
+    assert res_feel.suggested_replies == [
+        "אני מרגישה שזה פחות מתאים לי",
+        "פחות נוח לי.",
+        "מעדיפה שנדבר על נושא אחר",
+    ]
+
+    assert "אני לא נוח עם" in SYSTEM_PROMPT
+    assert "לא נוח לי עם" in SYSTEM_PROMPT
+
+
+
