@@ -3,16 +3,15 @@ import { AlertTriangle, ChevronRight, X } from "lucide-react";
 import { useRouter } from "../context/RouterContext";
 import { riskMeta } from "./riskMeta";
 
-/* ---------------- Buttons ---------------- */
+/* ---------------- Buttons (each role in a distinct, modern shade of rose/pink) ---------------- */
 
 const VARIANTS = {
-  primary: "bg-gradient-to-l from-[#4F3FA3] to-[#6348C9] hover:opacity-95 text-white shadow-sm",
-  danger:
-    "bg-gradient-to-l from-[#E11D48] to-[#F43F5E] hover:opacity-95 text-white shadow-[0_10px_24px_-6px_rgba(225,29,72,0.45)]",
-  soft: "bg-[#F4F0FC] hover:bg-[#EAE3FA] text-[#3B2F7E]",
-  dangerSoft: "bg-[#FFF1F3] hover:bg-[#FFE4E8] text-[#BE123C]",
-  muted: "bg-[#F8F6FD] hover:bg-[#EFEBF8] text-[#6B6584]",
-  dark: "bg-[#4F3FA3] hover:bg-[#3B2F7E] text-white",
+  primary: "bg-[#C84B6E] hover:bg-[#B23D5E] text-white shadow-[0_2px_10px_rgba(200,75,110,0.18)]",
+  danger: "bg-[#FCEAF0] hover:bg-[#F8DBE5] text-[#8C2242] border-[1.5px] border-[#E4A5B7]",
+  soft: "bg-[#FCEEF2] hover:bg-[#F7DCE4] text-[#8C2645]",
+  dangerSoft: "bg-[#FDF2F5] hover:bg-[#F9E1E8] text-[#9D1C3D] border border-[#ECC0CC]",
+  muted: "bg-[#F5ECEF] hover:bg-[#ECE0E4] text-[#6D5863]",
+  dark: "bg-[#7A2441] hover:bg-[#631B33] text-white",
 };
 
 const SIZES = {
@@ -42,7 +41,11 @@ export function LinkButton({ variant = "primary", size = "md", className = "", .
 /* ---------------- Layout ---------------- */
 
 export function Card({ children, className = "" }) {
-  return <div className={`bg-white rounded-3xl shadow-sm border border-[#EFEBF8] ${className}`}>{children}</div>;
+  return (
+    <div className={`bg-white rounded-3xl shadow-[0_2px_10px_rgba(94,25,48,0.04)] border border-[#F1E2E6] ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 export function BackButton({ onClick }) {
@@ -51,7 +54,7 @@ export function BackButton({ onClick }) {
     <button
       type="button"
       onClick={onClick || back}
-      className="flex items-center gap-1 text-sm font-semibold text-[#6B6584] hover:text-[#1E1B3A] transition"
+      className="flex items-center gap-1 text-sm font-semibold text-[#6D5863] hover:text-[#2A1821] transition"
     >
       <ChevronRight className="w-4 h-4" />
       <span>חזרה</span>
@@ -62,8 +65,8 @@ export function BackButton({ onClick }) {
 export function ScreenHeader({ title, subtitle }) {
   return (
     <div>
-      <h2 className="text-2xl font-extrabold text-[#1E1B3A]">{title}</h2>
-      {subtitle && <p className="text-xs text-[#6B6584] mt-1">{subtitle}</p>}
+      <h2 className="text-2xl font-extrabold text-[#2A1821]">{title}</h2>
+      {subtitle && <p className="text-xs text-[#6D5863] mt-1">{subtitle}</p>}
     </div>
   );
 }
@@ -74,7 +77,7 @@ export function CloseButton({ onClick, label = "סגירה" }) {
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="w-8 h-8 rounded-full bg-[#F4F0FC] flex items-center justify-center text-[#3B2F7E] hover:bg-[#EAE3FA] transition flex-shrink-0"
+      className="w-8 h-8 rounded-full bg-[#FCEEF2] flex items-center justify-center text-[#8C2645] hover:bg-[#F7DCE4] transition flex-shrink-0"
     >
       <X className="w-4 h-4" />
     </button>
@@ -84,7 +87,7 @@ export function CloseButton({ onClick, label = "סגירה" }) {
 /* ---------------- Inputs ---------------- */
 
 export const INPUT_CLASS =
-  "w-full rounded-2xl border border-[#E5DDF7] bg-[#F8F6FD] px-3.5 py-2.5 text-sm text-[#1E1B3A] placeholder:text-[#A39DB8] focus:outline-none focus:border-[#5B3FD1]";
+  "w-full rounded-2xl border border-[#ECD8DE] bg-[#FDF9FA] px-3.5 py-2.5 text-sm text-[#2A1821] placeholder:text-[#A58F99] focus:outline-none focus:bg-white focus:border-[#C84B6E]";
 
 export function Chip({ active, onClick, children }) {
   return (
@@ -93,7 +96,7 @@ export function Chip({ active, onClick, children }) {
       aria-pressed={active}
       onClick={onClick}
       className={`px-4 py-2 rounded-full text-xs font-bold transition ${
-        active ? "bg-[#4F3FA3] text-white shadow-sm" : "bg-[#F4F0FC] text-[#3B2F7E] hover:bg-[#EAE3FA]"
+        active ? "bg-[#C84B6E] text-white shadow-sm" : "bg-[#FCEEF2] text-[#8C2645] hover:bg-[#F7DCE4]"
       }`}
     >
       {children}
@@ -124,7 +127,7 @@ export function ErrorNotice({ message }) {
   return (
     <div
       role="alert"
-      className="bg-[#FFF1F3] border border-[#FDA4AF] text-[#BE123C] rounded-2xl p-3.5 text-xs font-medium flex items-start gap-2"
+      className="bg-[#FCE8EE] border border-[#E8A9BA] text-[#9D1C3D] rounded-2xl p-3.5 text-xs font-medium flex items-start gap-2"
     >
       <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
       <span>{message}</span>
@@ -161,17 +164,16 @@ export function ContactAvatar({ name, level, size = "md" }) {
   );
 }
 
-/** The app's mark: purple tile with a check and a risk-colored dot. */
-export function BrandBadge({ dotClass, size = "md" }) {
+/** The BigSis floating badge: ONLY the pink "B" emblem on a clean tile/circle with a risk dot. */
+export function BrandBadge({ dotClass, size = "md", shape = "tile" }) {
   const box = size === "sm" ? "w-10 h-10" : "w-12 h-12";
+  const radius = shape === "circle" ? "rounded-full" : "rounded-2xl";
   return (
     <div className="relative flex-shrink-0">
       <div
-        className={`${box} rounded-2xl bg-gradient-to-br from-[#3B2F7E] to-[#6348C9] flex items-center justify-center text-white shadow-md`}
+        className={`${box} ${radius} bg-white border border-[#F1E2E6] flex items-center justify-center p-1.5 shadow-[0_3px_10px_rgba(94,25,48,0.09)]`}
       >
-        <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M20 6L9 17l-5-5" />
-        </svg>
+        <img src="/icons/bigsis-b.png" alt="BigSis" className="w-full h-full object-contain" />
       </div>
       <span className={`absolute -top-1 -left-1 w-4 h-4 rounded-full border-2 border-white ${dotClass}`} />
     </div>
@@ -193,13 +195,13 @@ export function Modal({ title, onClose, children, className = "", placement = "c
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
-      className={`absolute inset-0 z-50 bg-[#1E1B3A]/45 backdrop-blur-[3px] flex justify-center p-4 animate-fade-in ${
+      className={`absolute inset-0 z-50 bg-[#2A1821]/40 backdrop-blur-[2px] flex justify-center p-4 animate-fade-in ${
         placement === "sheet" ? "items-end sm:items-center" : "items-center"
       }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`bg-white w-full rounded-[28px] p-5 shadow-2xl text-right animate-pop-in ${className}`}
+        className={`bg-white w-full rounded-[28px] p-5 border border-[#F1E2E6] shadow-xl text-right animate-pop-in ${className}`}
       >
         {children}
       </div>

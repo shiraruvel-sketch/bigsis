@@ -85,8 +85,8 @@ export default function App() {
     <AppDataProvider>
       <UiProvider>
         <RouterProvider>
-          <div className="min-h-[100dvh] bg-gradient-to-br from-[#ECE6F8] via-[#F7F5FC] to-[#FDEEF2] flex items-center justify-center p-0 sm:p-5">
-            <div className="relative w-full sm:max-w-[404px] h-[100dvh] sm:h-[min(828px,calc(100dvh-40px))] sm:rounded-[46px] bg-[#FCFBFE] sm:border-[10px] sm:border-[#1E1B3A] shadow-[0_24px_70px_-15px_rgba(30,27,58,0.28)] overflow-hidden flex flex-col">
+          <div className="min-h-[100dvh] bg-[#F6ECEF] flex items-center justify-center p-0 sm:p-5">
+            <div className="relative w-full sm:max-w-[404px] h-[100dvh] sm:h-[min(828px,calc(100dvh-40px))] sm:rounded-[46px] bg-[#FDF9FA] sm:border-[10px] sm:border-[#2A1821] shadow-[0_18px_48px_-16px_rgba(94,25,48,0.18)] overflow-hidden flex flex-col">
               <Shell />
             </div>
           </div>

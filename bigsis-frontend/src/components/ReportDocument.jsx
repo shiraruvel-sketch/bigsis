@@ -17,8 +17,8 @@ const CONTENT_H = PAGE_H - PAD_TOP - FOOTER_H - 16;
 const GAP = 18;
 
 const C = {
-  ink: "#1E1B3A", body: "#35304D", muted: "#6B6584", line: "#E7E2F3", soft: "#F7F5FC",
-  brand: "#4F3FA3", brandDark: "#2E2468", high: "#BE123C", highBg: "#FFF1F3", med: "#B45309", medBg: "#FFFBEB",
+  ink: "#2A1821", body: "#4A3640", muted: "#6D5863", line: "#F1E2E6", soft: "#FDF9FA",
+  brand: "#B83B5E", brandDark: "#7A2441", high: "#9D1C3D", highBg: "#FCE8EE", med: "#9A5536", medBg: "#FDF2EC",
 };
 const FONT = "'Heebo Variable', 'Heebo', 'Segoe UI', Arial, sans-serif";
 const levelColor = (l) => (l === "high" ? C.high : C.med);
@@ -79,7 +79,7 @@ export default function ReportDocument({ report }) {
             boxSizing: "border-box", padding: `${PAD_TOP}px ${PAD_X}px 0`, color: C.ink, fontFamily: FONT,
           }}
         >
-          <div style={{ position: "absolute", top: 0, right: 0, left: 0, height: 8, background: `linear-gradient(270deg, ${C.brandDark}, ${C.brand}, #8B6FE8)` }} />
+          <div style={{ position: "absolute", top: 0, right: 0, left: 0, height: 7, background: C.brand }} />
           <div style={{ display: "flex", flexDirection: "column", gap: GAP }}>
             {idx.map((i) => <div key={i}>{blocks[i]}</div>)}
           </div>
@@ -110,11 +110,13 @@ function Header({ report }) {
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", paddingBottom: 18, borderBottom: `2px solid ${C.ink}` }}>
       <div style={{ display: "flex", gap: 14, alignItems: "center" }}>
         <div style={{
-          width: 52, height: 52, borderRadius: 14, background: `linear-gradient(135deg, ${C.brandDark}, #6348C9)`,
-          color: "#fff", fontSize: 28, fontWeight: 800, textAlign: "center", lineHeight: "52px",
-        }}>✓</div>
+          width: 52, height: 52, borderRadius: 14, background: "#fff", border: `1px solid ${C.line}`,
+          display: "flex", alignItems: "center", justifyContent: "center", padding: 6, boxSizing: "border-box",
+        }}>
+          <img src="/icons/bigsis-b.png" alt="BigSis" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+        </div>
         <div>
-          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.25 }}>דוח תיעוד אירוע · אחות גדולה חכמה</div>
+          <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.25 }}>דוח תיעוד אירוע · BigSis</div>
           <div style={{ fontSize: 12, color: C.muted, marginTop: 4 }}>מסמך לתיעוד ולהעברה לגורם מוסמך (מוקד 105) או למבוגר אחראי</div>
         </div>
       </div>
@@ -226,7 +228,7 @@ function Incident({ inc, n }) {
         <div>
           <SectionTitle n="1">ציטוט ההודעה</SectionTitle>
           {inc.quote ? (
-            <div style={{ background: "#F4F0FC", border: "1px solid #D9CEF5", borderRight: `4px solid ${C.brand}`, borderRadius: 10, padding: "12px 16px", fontSize: 15, fontWeight: 700, color: C.ink, lineHeight: 1.6 }}>
+            <div style={{ background: "#FFF6F8", border: "1px solid #F0D3DC", borderRight: `4px solid ${C.brand}`, borderRadius: 10, padding: "12px 16px", fontSize: 15, fontWeight: 700, color: C.ink, lineHeight: 1.6 }}>
               ״{inc.quote}״
             </div>
           ) : (
@@ -250,7 +252,7 @@ function Incident({ inc, n }) {
           {inc.patterns.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
               {inc.patterns.map((p) => (
-                <span key={p} style={{ fontSize: 11, fontWeight: 700, color: C.brandDark, background: "#EEE9FB", borderRadius: 20, padding: "0 10px", lineHeight: "22px", height: 22, display: "inline-block" }}><span data-nudge="">{p}</span></span>
+                <span key={p} style={{ fontSize: 11, fontWeight: 700, color: C.brandDark, background: "#FCEEF2", borderRadius: 20, padding: "0 10px", lineHeight: "22px", height: 22, display: "inline-block" }}><span data-nudge="">{p}</span></span>
               ))}
             </div>
           )}
@@ -290,7 +292,7 @@ function Footer({ report, page, total }) {
       position: "absolute", bottom: 0, right: PAD_X, left: PAD_X, height: FOOTER_H - 20, borderTop: `1px solid ${C.line}`,
       display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 10.5, color: C.muted,
     }}>
-      <span>אחות גדולה חכמה · דוח <span dir="ltr">{report.id}</span> · מסמך אישי וחסוי</span>
+      <span>BigSis · דוח <span dir="ltr">{report.id}</span> · מסמך אישי וחסוי</span>
       <span>עמוד {page} מתוך {total}</span>
     </div>
   );

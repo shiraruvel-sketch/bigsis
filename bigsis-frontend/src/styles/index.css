@@ -9,12 +9,12 @@
     height: 100%;
   }
   body {
-    @apply bg-[#FCFBFE] text-[#1E1B3A] font-sans antialiased;
+    @apply bg-[#FDF9FA] text-[#2A1821] font-sans antialiased;
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: none;
   }
   :focus-visible {
-    outline: 3px solid rgba(91, 63, 209, 0.4);
+    outline: 3px solid rgba(200, 75, 110, 0.35);
     outline-offset: 2px;
   }
 }
@@ -23,13 +23,13 @@
   /* Slim, quiet scrollbar inside the phone frame */
   .scroll-thin {
     scrollbar-width: thin;
-    scrollbar-color: #ded5f6 transparent;
+    scrollbar-color: #eccfd7 transparent;
   }
   .scroll-thin::-webkit-scrollbar {
     width: 4px;
   }
   .scroll-thin::-webkit-scrollbar-thumb {
-    background: #ded5f6;
+    background: #eccfd7;
     border-radius: 4px;
   }
   .scroll-none {
@@ -45,7 +45,7 @@
   .animate-msg-in { animation: page-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .animate-bubble-pop { animation: bubble-pop 0.42s cubic-bezier(0.2, 0.8, 0.2, 1); }
   .animate-expand { animation: expand 0.38s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  .animate-dot-pulse { animation: dot-pulse 1.6s infinite; }
+  .animate-dot-pulse { animation: dot-pulse 1.8s infinite; }
 }
 
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
@@ -61,8 +61,8 @@
   to { opacity: 1; transform: scale(1); }
 }
 @keyframes dot-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.55); }
-  100% { box-shadow: 0 0 0 9px rgba(225, 29, 72, 0); }
+  0% { box-shadow: 0 0 0 0 rgba(200, 40, 80, 0.42); }
+  100% { box-shadow: 0 0 0 8px rgba(200, 40, 80, 0); }
 }
 
 @media (prefers-reduced-motion: reduce) {

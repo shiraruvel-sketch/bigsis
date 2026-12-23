@@ -18,7 +18,7 @@ import java.util.Locale
 
 /**
  * Generates an on-device RTL Hebrew A4 PDF report directly from one or more RiskAlerts
- * (newest first), branded strictly as "אחות גדולה חכמה" with the quoted message presented first
+ * (newest first), branded as "BigSis" with the quoted message presented first
  * in every incident.
  */
 object OverlayReportPdf {
@@ -73,8 +73,8 @@ object OverlayReportPdf {
 
         val cursor = PageCursor(pdf, reportId)
         try {
-            // Header — Hebrew branding only ("אחות גדולה חכמה")
-            cursor.drawRtlText("דוח תיעוד אירוע · אחות גדולה חכמה", textPaint(19.5f, ink, bold = true))
+            // Header — BigSis branding
+            cursor.drawRtlText("דוח תיעוד אירוע · BigSis", textPaint(19.5f, ink, bold = true))
             cursor.y += 4f
             cursor.drawRtlText("מסמך לתיעוד ולהעברה לגורם מוסמך (מוקד 105) או למבוגר אחראי", textPaint(10.5f, muted))
             cursor.y += 6f
@@ -253,7 +253,7 @@ object OverlayReportPdf {
             val sep = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = line; strokeWidth = 1f }
             canvas.drawLine(PAD_X, footerTop, PAGE_W - PAD_X, footerTop, sep)
             val footerSl = layoutRtl(
-                "אחות גדולה חכמה · דוח $reportId · מסמך אישי וחסוי · עמוד $pageNum",
+                "BigSis · דוח $reportId · מסמך אישי וחסוי · עמוד $pageNum",
                 textPaint(9.5f, muted),
                 CONTENT_W,
             )

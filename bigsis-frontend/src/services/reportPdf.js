@@ -15,7 +15,7 @@ export async function renderReportPdf(container) {
   const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
   const w = pdf.internal.pageSize.getWidth();
   const h = pdf.internal.pageSize.getHeight();
-  pdf.setProperties({ title: "דוח תיעוד אירוע · אחות גדולה חכמה", creator: "אחות גדולה חכמה", subject: "דוח תיעוד אירוע" });
+  pdf.setProperties({ title: "דוח תיעוד אירוע · BigSis", creator: "BigSis", subject: "דוח תיעוד אירוע" });
 
   // Each page is copied into a fixed, untransformed box at (0,0) for the capture: the preview is
   // scaled and scrolled, and the foreignObject renderer captures relative to the element's position.

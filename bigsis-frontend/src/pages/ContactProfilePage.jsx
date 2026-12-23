@@ -33,7 +33,7 @@ export default function ContactProfilePage({ id }) {
     return (
       <div className="space-y-4 pt-2">
         <BackButton />
-        <Card className="p-5 text-center text-sm text-[#6B6584]">איש הקשר לא נמצא (ייתכן שהוסר).</Card>
+        <Card className="p-5 text-center text-sm text-[#6D5863]">איש הקשר לא נמצא (ייתכן שהוסר).</Card>
       </div>
     );
   }
@@ -61,17 +61,17 @@ export default function ContactProfilePage({ id }) {
       <div className="flex items-center gap-4 pt-1">
         <ContactAvatar name={contact.name} level={contact.risk_level} size="lg" />
         <div className="min-w-0">
-          <h2 className="text-2xl font-extrabold text-[#1E1B3A] truncate">{contact.name}</h2>
-          <p className="text-sm text-[#6B6584]">{platformLabels(contact.platforms)}</p>
+          <h2 className="text-2xl font-extrabold text-[#2A1821] truncate">{contact.name}</h2>
+          <p className="text-sm text-[#6D5863]">{platformLabels(contact.platforms)}</p>
           <StatusLine contact={contact} />
         </div>
       </div>
 
       {pending && (
-        <div className="bg-gradient-to-br from-[#F4F0FC] to-[#FDF2F8] border border-[#E5DDF7] rounded-[24px] p-4 space-y-3">
+        <div className="bg-[#FCEEF2] border border-[#F0D3DC] rounded-[24px] p-4 space-y-3">
           <div className="flex items-start gap-2.5">
-            <Clock className="w-5 h-5 text-[#5B3FD1] flex-shrink-0 mt-0.5" />
-            <p className="text-sm text-[#3B2F7E] leading-relaxed">
+            <Clock className="w-5 h-5 text-[#B83B5E] flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-[#7A2441] leading-relaxed">
               {contact.status === "trial"
                 ? `${contact.name} כתב/ה לך לראשונה, אז אני מלווה את השיחה אוטומטית עוד ${daysLeft(contact.trialEndsAt)} ימים. רוצה שאמשיך גם אחר כך?`
                 : "הליווי הזמני הסתיים. רק להזכיר שטרם הוחלט לגביו/ה — להמשיך ללוות את השיחה?"}
@@ -88,7 +88,7 @@ export default function ContactProfilePage({ id }) {
               <UserPlus className="w-4 h-4" />
               <span>להוסיף למעקב קבוע</span>
             </Button>
-            <Button variant="muted" size="sm" className="!bg-white" onClick={stopTracking}>
+            <Button variant="muted" size="sm" className="!bg-white border border-[#F1E2E6]" onClick={stopTracking}>
               <X className="w-4 h-4" />
               <span>לא לנטר</span>
             </Button>
@@ -96,31 +96,31 @@ export default function ContactProfilePage({ id }) {
         </div>
       )}
 
-      <div className={`bg-white rounded-[24px] p-4 border-2 ${risk.borderColor} shadow-sm flex items-start gap-3`}>
+      <div className={`bg-white rounded-[24px] p-4 border ${risk.borderColor} shadow-[0_2px_10px_rgba(94,25,48,0.04)] flex items-start gap-3`}>
         <RiskDot className={`w-3.5 h-3.5 mt-1.5 ${risk.dotBg}`} />
         <div>
           <div className={`font-extrabold text-lg ${risk.badgeText}`}>{risk.label}</div>
-          <div className="text-xs text-[#6B6584] mt-0.5">{risk.subtitle}</div>
+          <div className="text-xs text-[#6D5863] mt-0.5">{risk.subtitle}</div>
         </div>
       </div>
 
       <Card className="rounded-[26px] p-5">
-        <h3 className="font-extrabold text-base text-[#1E1B3A] mb-3">התראות אחרונות</h3>
+        <h3 className="font-extrabold text-base text-[#2A1821] mb-3">התראות אחרונות</h3>
         {contact.incidents.length === 0 ? (
-          <p className="text-sm text-[#6B6584]">עד כה לא זוהו הודעות חריגות בשיחה הזו.</p>
+          <p className="text-sm text-[#6D5863]">עד כה לא זוהו הודעות חריגות בשיחה הזו.</p>
         ) : (
           <ol className="space-y-3">
             {contact.incidents.slice(0, 6).map((i) => (
               <li key={i.at} className="flex items-start gap-2.5">
                 <RiskDot className={`w-2.5 h-2.5 mt-1.5 ${riskMeta(i.level).dotBg}`} />
                 <div className="min-w-0 flex-1">
-                  <div className="text-sm font-bold text-[#1E1B3A] leading-snug">{i.title || "התראה"}</div>
+                  <div className="text-sm font-bold text-[#2A1821] leading-snug">{i.title || "התראה"}</div>
                   {i.quote && (
-                    <p className="text-xs text-[#433E59] mt-1 bg-[#F8F6FD] border-r-2 border-[#5B3FD1] rounded-lg px-2.5 py-1 line-clamp-2">
+                    <p className="text-xs text-[#4A3640] mt-1 bg-[#FFF6F8] border-r-2 border-[#C84B6E] rounded-lg px-2.5 py-1 line-clamp-2">
                       ״{i.quote}״
                     </p>
                   )}
-                  <div className="text-[11px] text-[#6B6584] mt-0.5">
+                  <div className="text-[11px] text-[#6D5863] mt-0.5">
                     {formatStamp(i.at)}{i.platform ? ` · ${platformLabel(i.platform)}` : ""}
                   </div>
                 </div>
@@ -138,12 +138,12 @@ export default function ContactProfilePage({ id }) {
 
       <Card className="p-4 space-y-3">
         <div className="flex items-center justify-between">
-          <div className="text-sm font-bold text-[#1E1B3A]">אפליקציות ושמות</div>
+          <div className="text-sm font-bold text-[#2A1821]">אפליקציות ושמות</div>
           {!editApps && (
             <button
               type="button"
               onClick={() => setEditApps({ platforms: contact.platforms, handles: contact.handles })}
-              className="text-xs font-bold text-[#5B3FD1]"
+              className="text-xs font-bold text-[#B83B5E]"
             >
               עריכה
             </button>
@@ -162,12 +162,12 @@ export default function ContactProfilePage({ id }) {
             {contact.platforms.map((k) => (
               <li key={k} className="flex items-center gap-2.5">
                 <AppBadge platform={platformMeta(k)} size={26} />
-                <span className="text-xs font-bold text-[#1E1B3A]">{platformLabel(k)}</span>
-                <span className="text-xs text-[#6B6584] truncate" dir="auto">{contact.handles[k] || contact.name}</span>
+                <span className="text-xs font-bold text-[#2A1821]">{platformLabel(k)}</span>
+                <span className="text-xs text-[#6D5863] truncate" dir="auto">{contact.handles[k] || contact.name}</span>
               </li>
             ))}
             {contact.phone && (
-              <li className="text-xs text-[#6B6584]">
+              <li className="text-xs text-[#6D5863]">
                 טלפון: <span dir="ltr">{contact.phone}</span>
               </li>
             )}
@@ -178,17 +178,17 @@ export default function ContactProfilePage({ id }) {
       <button
         type="button"
         onClick={() => setShowSummary(true)}
-        className="w-full text-right bg-[#F4F0FC] border border-[#E5DDF7] hover:bg-[#EDE6FB] hover:border-[#D6CBF3] rounded-[22px] p-4 flex items-center justify-between gap-3 transition active:scale-[0.99]"
+        className="w-full text-right bg-[#FCEEF2] border border-[#F0D3DC] hover:bg-[#F7DCE4] rounded-[22px] p-4 flex items-center justify-between gap-3 transition active:scale-[0.99]"
       >
         <div>
-          <div className="font-bold text-sm text-[#3B2F7E] flex items-center gap-1.5">
+          <div className="font-bold text-sm text-[#8C2645] flex items-center gap-1.5">
             <Lock className="w-4 h-4" />
             <span>הנתונים נשמרים רק בטלפון שלך</span>
           </div>
-          <p className="text-xs text-[#5E547A] mt-1">כלום לא נשמר בשרת — רק הסיכום ותיעוד ההתראות אצלך במכשיר.</p>
-          <p className="text-xs font-bold text-[#5B3FD1] mt-2">לפתיחת הסיכום ושליחה למבוגר שאת סומכת עליו</p>
+          <p className="text-xs text-[#4A3640] mt-1">כלום לא נשמר בשרת — רק הסיכום ותיעוד ההתראות אצלך במכשיר.</p>
+          <p className="text-xs font-bold text-[#B83B5E] mt-2">לפתיחת הסיכום ושליחה למבוגר שאת סומכת עליו</p>
         </div>
-        <ChevronLeft className="w-5 h-5 text-[#5B3FD1] flex-shrink-0" />
+        <ChevronLeft className="w-5 h-5 text-[#B83B5E] flex-shrink-0" />
       </button>
 
       <div className="space-y-2.5">
@@ -238,10 +238,10 @@ export default function ContactProfilePage({ id }) {
 }
 
 function StatusLine({ contact }) {
-  if (contact.paused) return <p className="text-xs font-bold text-[#6B6584] mt-0.5">המעקב מושהה</p>;
+  if (contact.paused) return <p className="text-xs font-bold text-[#6D5863] mt-0.5">המעקב מושהה</p>;
   if (contact.status === "trial") {
-    return <p className="text-xs font-bold text-[#5B3FD1] mt-0.5">ליווי זמני · עוד {daysLeft(contact.trialEndsAt)} ימים</p>;
+    return <p className="text-xs font-bold text-[#B83B5E] mt-0.5">ליווי זמני · עוד {daysLeft(contact.trialEndsAt)} ימים</p>;
   }
-  if (contact.status === "undecided") return <p className="text-xs font-bold text-[#B45309] mt-0.5">טרם הוחלט · לא במעקב</p>;
+  if (contact.status === "undecided") return <p className="text-xs font-bold text-[#9A5536] mt-0.5">טרם הוחלט · לא במעקב</p>;
   return null;
 }

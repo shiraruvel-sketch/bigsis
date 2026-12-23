@@ -18,7 +18,7 @@ export function contactSummaryText(contact) {
     ? contact.detected_patterns.map((p) => `• ${p.text} (${riskMeta(p.severity).label})`).join("\n")
     : "• עד כה לא זוהו דפוסים חריגים";
   return [
-    "סיכום שיחה – האחות הגדולה",
+    "סיכום שיחה – BigSis",
     `תאריך: ${date}`,
     `שם / כינוי: ${contact.name}`,
     `איפה מדברים: ${platformLabels(contact.platforms)}`,
@@ -69,20 +69,20 @@ export default function ContactSummaryModal({ contact, onClose }) {
 
   return (
     <Modal title={`סיכום ותיעוד – ${contact.name}`} onClose={onClose} placement="sheet" className="max-h-[88%] flex flex-col">
-      <div className="flex items-center justify-between pb-3 border-b border-[#EFEBF8]">
+      <div className="flex items-center justify-between pb-3 border-b border-[#F1E2E6]">
         <div>
-          <h3 className="font-extrabold text-lg text-[#1E1B3A]">סיכום ותיעוד</h3>
-          <p className="text-[11px] text-[#6B6584]">אפשר לשלוח למבוגר שאת סומכת עליו — הורה, יועצת או מוקד 105</p>
+          <h3 className="font-extrabold text-lg text-[#2A1821]">סיכום ותיעוד</h3>
+          <p className="text-[11px] text-[#6D5863]">אפשר לשלוח למבוגר שאת סומכת עליו — הורה, יועצת או מוקד 105</p>
         </div>
         <CloseButton onClick={onClose} />
       </div>
 
       <div className="flex-1 overflow-y-auto scroll-thin py-3 space-y-3">
-        <div className="bg-[#F8F6FD] rounded-2xl p-4 space-y-2.5 text-xs text-[#35304D]">
+        <div className="bg-[#FDF9FA] border border-[#F1E2E6] rounded-2xl p-4 space-y-2.5 text-xs text-[#4A3640]">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <div className="font-extrabold text-sm text-[#1E1B3A]">{contact.name}</div>
-              <div className="text-[#6B6584]">{platformLabels(contact.platforms)}</div>
+              <div className="font-extrabold text-sm text-[#2A1821]">{contact.name}</div>
+              <div className="text-[#6D5863]">{platformLabels(contact.platforms)}</div>
             </div>
             <span className={`px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 ${risk.badgeBg} ${risk.badgeText}`}>
               <RiskDot className={`w-1.5 h-1.5 ${risk.dotBg}`} />
@@ -90,7 +90,7 @@ export default function ContactSummaryModal({ contact, onClose }) {
             </span>
           </div>
           <div>
-            <div className="font-bold text-[#1E1B3A] mb-1">מה זוהה בשיחה</div>
+            <div className="font-bold text-[#2A1821] mb-1">מה זוהה בשיחה</div>
             {contact.detected_patterns.length ? (
               <ul className="space-y-1.5">
                 {contact.detected_patterns.map((p) => (
@@ -104,11 +104,11 @@ export default function ContactSummaryModal({ contact, onClose }) {
               <p>עד כה לא זוהו דפוסים חריגים.</p>
             )}
           </div>
-          <p className="text-[11px] text-[#7D7696]">הסיכום נשמר רק במכשיר שלך ולא נשלח לאף גורם בלי שתחליטי.</p>
+          <p className="text-[11px] text-[#947E89]">הסיכום נשמר רק במכשיר שלך ולא נשלח לאף גורם בלי שתחליטי.</p>
         </div>
 
         <div className="space-y-2">
-          <div className="text-sm font-bold text-[#1E1B3A]">איך לשלוח?</div>
+          <div className="text-sm font-bold text-[#2A1821]">איך לשלוח?</div>
           <Button onClick={() => (emergencyContacts.length ? setShowTrusted((v) => !v) : navigate("/emergency"))}>
             <Users className="w-4 h-4" />
             <span>{emergencyContacts.length ? "שליחה לאיש החירום שלי" : "הוספת איש חירום כדי לשלוח"}</span>
@@ -117,16 +117,16 @@ export default function ContactSummaryModal({ contact, onClose }) {
           {showTrusted && (
             <div className="space-y-2 animate-fade-in">
               {emergencyContacts.map((ec) => (
-                <div key={ec.id} className="flex items-center justify-between gap-2 bg-white border border-[#EFEBF8] rounded-2xl p-2.5">
+                <div key={ec.id} className="flex items-center justify-between gap-2 bg-white border border-[#F1E2E6] rounded-2xl p-2.5">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#1E1B3A] truncate">{ec.name}</div>
-                    <div className="text-[11px] text-[#6B6584]">{ec.relation}</div>
+                    <div className="text-sm font-bold text-[#2A1821] truncate">{ec.name}</div>
+                    <div className="text-[11px] text-[#6D5863]">{ec.relation}</div>
                   </div>
                   <div className="flex gap-1.5 flex-shrink-0">
                     <button type="button" onClick={() => openWhatsApp(ec.phone, text)}
-                      className="px-3 py-1.5 rounded-full bg-[#4F3FA3] text-white text-xs font-bold">וואטסאפ</button>
+                      className="px-3 py-1.5 rounded-full bg-[#C84B6E] hover:bg-[#B23D5E] text-white text-xs font-bold">וואטסאפ</button>
                     <button type="button" onClick={() => sendSms(ec.phone, text)}
-                      className="px-3 py-1.5 rounded-full bg-[#F4F0FC] text-[#3B2F7E] text-xs font-bold flex items-center gap-1">
+                      className="px-3 py-1.5 rounded-full bg-[#FCEEF2] text-[#8C2645] text-xs font-bold flex items-center gap-1">
                       <MessageCircle className="w-3.5 h-3.5" /> SMS
                     </button>
                   </div>

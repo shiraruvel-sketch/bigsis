@@ -48,7 +48,7 @@ export default function AddContactPage() {
 
       <Card className="p-5 space-y-4">
         <div>
-          <label htmlFor="contact-name" className="block text-sm font-bold text-[#1E1B3A] mb-1.5">איך לקרוא לו באפליקציה?</label>
+          <label htmlFor="contact-name" className="block text-sm font-bold text-[#2A1821] mb-1.5">איך לקרוא לו באפליקציה?</label>
           <input
             id="contact-name"
             type="text"
@@ -62,8 +62,8 @@ export default function AddContactPage() {
 
         {(native || phone) && (
           <div>
-            <label htmlFor="contact-phone" className="block text-sm font-bold text-[#1E1B3A] mb-1.5">
-              מספר טלפון <span className="font-normal text-[#7D7696]">(לא חובה)</span>
+            <label htmlFor="contact-phone" className="block text-sm font-bold text-[#2A1821] mb-1.5">
+              מספר טלפון <span className="font-normal text-[#947E89]">(לא חובה)</span>
             </label>
             <input
               id="contact-phone"
@@ -76,24 +76,24 @@ export default function AddContactPage() {
               placeholder="050-0000000"
               className={`${INPUT_CLASS} text-left`}
             />
-            <p className="text-[11px] text-[#7D7696] mt-1">עוזר לזהות אותו בוואטסאפ גם כשהמספר לא שמור אצלך.</p>
+            <p className="text-[11px] text-[#947E89] mt-1">עוזר לזהות אותו בוואטסאפ גם כשהמספר לא שמור אצלך.</p>
           </div>
         )}
       </Card>
 
       <Card className="p-5 space-y-3">
         <div>
-          <div className="text-sm font-bold text-[#1E1B3A]">באילו אפליקציות ללוות?</div>
-          <p className="text-[11px] text-[#7D7696] mt-0.5">
+          <div className="text-sm font-bold text-[#2A1821]">באילו אפליקציות ללוות?</div>
+          <p className="text-[11px] text-[#947E89] mt-0.5">
             הפעילי רק את האפליקציות שבהן אתם מדברים, וכתבי את השם שלו בכל אחת — בדיוק כמו שהוא מופיע בהתראות.
             אם תשאירי ריק, נחפש לפי השם שלמעלה.
           </p>
         </div>
         <PlatformPicker value={apps} onChange={setApps} nameHint={name.trim()} />
-        <p className="text-[11px] text-[#7D7696]">הודעות בקבוצות לא נבדקות — רק שיחות אישיות. הכול נשמר רק בטלפון שלך.</p>
+        <p className="text-[11px] text-[#947E89]">הודעות בקבוצות לא נבדקות — רק שיחות אישיות. הכול נשמר רק בטלפון שלך.</p>
       </Card>
 
-      <Button type="submit" size="lg" className="shadow-md" disabled={!apps.platforms.length}>
+      <Button type="submit" size="lg" disabled={!apps.platforms.length}>
         {apps.platforms.length ? "הוספה למעקב" : "הפעילי לפחות אפליקציה אחת"}
       </Button>
     </form>

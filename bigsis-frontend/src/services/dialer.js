@@ -7,7 +7,7 @@ export const HOTLINE_105_WHATSAPP = "972521210105";
 export const HOTLINE_105_WHATSAPP_DISPLAY = "052-1210105";
 export const HELP_MESSAGE = "היי, אני צריכה עזרה רגע, אפשר להתקשר אליי?";
 export const SUPPORT_INVITE_MESSAGE =
-  'היי! הוספתי אותך כאיש חירום שלי באפליקציית "האחות הגדולה". אם פעם אשלח לך הודעה שאני צריכה עזרה — תתקשרי אליי';
+  'היי! הוספתי אותך כאיש חירום שלי באפליקציית "BigSis". אם פעם אשלח לך הודעה שאני צריכה עזרה — תתקשרי אליי';
 
 function normalizePhone(phone) {
   return String(phone || "").replace(/[^\d+]/g, "");

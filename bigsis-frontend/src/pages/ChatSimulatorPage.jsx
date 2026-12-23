@@ -65,7 +65,7 @@ export default function ChatSimulatorPage() {
     if (contact) applyRiskResult(contact.id, res, { quote: text, platform: platformKey, at });
     if (reqId === latest.current) {
       chatApi.raiseAlert({ ...res, quote: text, at });
-      if (settings.notifications) notifyRisk(`האחות הגדולה · ${res.title}`, "לחצי כדי לראות למה ומה אפשר לעשות");
+      if (settings.notifications) notifyRisk(`BigSis · ${res.title}`, "לחצי כדי לראות למה ומה אפשר לעשות");
     }
   };
 
@@ -94,7 +94,7 @@ export default function ChatSimulatorPage() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-3 bg-gradient-to-l from-[#372B7A] to-[#5642B5] text-white flex items-center justify-between">
+      <div className="px-4 py-3 bg-[#8C2645] text-white flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -109,7 +109,7 @@ export default function ChatSimulatorPage() {
           </button>
           <div>
             <div className="font-bold text-base">{senderName}</div>
-            <div className="text-[11px] text-white/75">
+            <div className="text-[11px] text-white/80">
               {protectionOn ? `ניטור שקט פעיל ברקע · ${platform}` : "ההגנה כבויה (ללא ניטור)"}
             </div>
           </div>
@@ -122,22 +122,22 @@ export default function ChatSimulatorPage() {
         )}
       </div>
 
-      <div className="flex-1 min-h-0 bg-[#F5F2FA] px-4 py-4 overflow-y-auto scroll-thin space-y-2.5">
-        <p className="text-center text-[10px] text-[#8E88A6]">ההודעות כאן נשמרות רק בזיכרון ונמחקות כשסוגרים את האפליקציה</p>
+      <div className="flex-1 min-h-0 bg-[#FAF2F5] px-4 py-4 overflow-y-auto scroll-thin space-y-2.5">
+        <p className="text-center text-[10px] text-[#947E89]">ההודעות כאן נשמרות רק בזיכרון ונמחקות כשסוגרים את האפליקציה</p>
         {chat.messages.map((m) => {
           const mine = m.from === "me";
           return (
             <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"} animate-msg-in`}>
               <div
-                className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
+                className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-[0_1px_4px_rgba(94,25,48,0.05)] ${
                   mine
-                    ? "bg-[#E6F7F0] text-[#065F46] rounded-bl-sm"
-                    : "bg-white text-[#1E1B3A] rounded-br-sm border border-[#EFEBF8]"
+                    ? "bg-[#FCEEF2] text-[#7A2441] rounded-bl-sm border border-[#F0D3DC]"
+                    : "bg-white text-[#2A1821] rounded-br-sm border border-[#F1E2E6]"
                 }`}
               >
                 {m.text}
               </div>
-              {m.status === "skipped" && <span className="text-[10px] text-[#8E88A6] mt-0.5">לא נבדק (השרת לא הגיב בזמן)</span>}
+              {m.status === "skipped" && <span className="text-[10px] text-[#947E89] mt-0.5">לא נבדק (השרת לא הגיב בזמן)</span>}
             </div>
           );
         })}
@@ -145,13 +145,13 @@ export default function ChatSimulatorPage() {
       </div>
 
       {alert && alert.suggested_replies.length > 0 && (
-        <div className="bg-[#EAE3FA] px-3 py-2 flex gap-2 overflow-x-auto scroll-none">
+        <div className="bg-[#FCEEF2] px-3 py-2 flex gap-2 overflow-x-auto scroll-none">
           {alert.suggested_replies.map((r) => (
             <button
               key={r}
               type="button"
               onClick={() => sendReply(r)}
-              className="flex-shrink-0 bg-white hover:bg-[#F8F6FD] text-[#3B2F7E] text-xs font-bold px-3.5 py-2 rounded-full shadow-sm transition"
+              className="flex-shrink-0 bg-white hover:bg-[#FFF5F7] border border-[#F0D3DC] text-[#8C2645] text-xs font-bold px-3.5 py-2 rounded-full transition"
             >
               {r}
             </button>
@@ -159,13 +159,13 @@ export default function ChatSimulatorPage() {
         </div>
       )}
 
-      <div className="bg-white border-t border-[#EFEBF8] p-3 space-y-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="bg-white border-t border-[#F1E2E6] p-3 space-y-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div>
           <div className="flex items-center justify-between mb-1">
-            <label htmlFor="sim-incoming" className="block text-[11px] font-bold text-[#BE123C]">
+            <label htmlFor="sim-incoming" className="block text-[11px] font-bold text-[#8C2645]">
               סימולציית הודעה נכנסת מ-{senderName} (נשלחת ל-/analyze):
             </label>
-            <button type="button" onClick={nextExample} className="text-[11px] font-bold text-[#5B3FD1] flex items-center gap-0.5 hover:underline">
+            <button type="button" onClick={nextExample} className="text-[11px] font-bold text-[#C84B6E] flex items-center gap-0.5 hover:underline">
               <Sparkles className="w-3 h-3" /> דוגמה
             </button>
           </div>
@@ -178,13 +178,13 @@ export default function ChatSimulatorPage() {
               onChange={(e) => setIncoming(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && !analyzing && receive()}
               placeholder="כתבי הודעה נכנסת לבדיקה..."
-              className="flex-1 min-w-0 rounded-full border border-[#E5DDF7] bg-[#F8F6FD] px-3.5 py-2 text-xs text-[#1E1B3A] focus:outline-none focus:border-[#5B3FD1]"
+              className="flex-1 min-w-0 rounded-full border border-[#ECD8DE] bg-[#FDF9FA] px-3.5 py-2 text-xs text-[#2A1821] focus:outline-none focus:bg-white focus:border-[#C84B6E]"
             />
             <button
               type="button"
               onClick={receive}
               disabled={analyzing || !incoming.trim()}
-              className="px-4 py-2 rounded-full bg-[#4F3FA3] text-white text-xs font-bold hover:bg-[#3B2F7E] transition disabled:opacity-50"
+              className="px-4 py-2 rounded-full bg-[#C84B6E] text-white text-xs font-bold hover:bg-[#B23D5E] transition disabled:opacity-50"
             >
               קבלת הודעה
             </button>
@@ -198,13 +198,13 @@ export default function ChatSimulatorPage() {
             onKeyDown={(e) => e.key === "Enter" && sendReply()}
             placeholder="התשובה שלך בצ׳אט..."
             aria-label="התשובה שלך"
-            className="flex-1 min-w-0 rounded-full border border-[#EFEBF8] px-3.5 py-1.5 text-xs text-[#1E1B3A] focus:outline-none focus:border-[#C7B8EE]"
+            className="flex-1 min-w-0 rounded-full border border-[#F1E2E6] bg-[#FDF9FA] px-3.5 py-1.5 text-xs text-[#2A1821] focus:outline-none focus:bg-white focus:border-[#C84B6E]"
           />
           <button
             type="button"
             onClick={() => sendReply()}
             aria-label="שליחה"
-            className="w-8 h-8 rounded-full bg-[#F4F0FC] text-[#4F3FA3] flex items-center justify-center hover:bg-[#EAE3FA]"
+            className="w-8 h-8 rounded-full bg-[#FCEEF2] text-[#B83B5E] flex items-center justify-center hover:bg-[#F7DCE4]"
           >
             <Send className="w-3.5 h-3.5" />
           </button>
@@ -222,7 +222,7 @@ export default function ChatSimulatorPage() {
 
       {alert && expanded && (
         <>
-          <div className="absolute inset-0 z-40 bg-[#1E1B3A]/40 backdrop-blur-[2px] animate-fade-in" onClick={() => chatApi.setExpanded(false)} />
+          <div className="absolute inset-0 z-40 bg-[#2A1821]/40 backdrop-blur-[2px] animate-fade-in" onClick={() => chatApi.setExpanded(false)} />
           <div
             className="absolute inset-0 z-40 flex items-center justify-center pointer-events-none animate-expand p-3"
             style={{ transformOrigin: `${expanded.x}px ${expanded.y}px` }}

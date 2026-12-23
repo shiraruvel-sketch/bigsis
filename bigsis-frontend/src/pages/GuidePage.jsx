@@ -46,18 +46,18 @@ export default function GuidePage() {
           return (
             <Card key={item.title} className="p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="font-extrabold text-[#1E1B3A] text-sm">{item.title}</h3>
+                <h3 className="font-extrabold text-[#2A1821] text-sm">{item.title}</h3>
                 <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold flex-shrink-0 ${risk.badgeBg} ${risk.badgeText}`}>
                   {risk.label}
                 </span>
               </div>
-              <p className="text-xs text-[#433E59] leading-relaxed">{item.description}</p>
-              <div className="bg-[#F8F6FD] rounded-2xl px-3 py-2 text-xs font-semibold text-[#3B2F7E]">טיפ: {item.tip}</div>
+              <p className="text-xs text-[#4A3640] leading-relaxed">{item.description}</p>
+              <div className="bg-[#FCEEF2] rounded-2xl px-3 py-2 text-xs font-semibold text-[#8C2645]">טיפ: {item.tip}</div>
             </Card>
           );
         })}
       </div>
-      <p className="text-xs text-center text-[#6B6584] pb-2">
+      <p className="text-xs text-center text-[#6D5863] pb-2">
         משהו מרגיש לא בסדר? זו אף פעם לא אשמתך. מוקד 105 זמין בשבילך.
       </p>
     </div>

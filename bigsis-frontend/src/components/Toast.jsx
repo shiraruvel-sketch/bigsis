@@ -10,7 +10,7 @@ export default function Toast() {
       <div
         role="status"
         aria-live="polite"
-        className="absolute bottom-5 left-1/2 -translate-x-1/2 z-[70] bg-[#1E1B3A] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg max-w-[calc(100%-24px)] text-center animate-pop-in"
+        className="absolute bottom-5 left-1/2 -translate-x-1/2 z-[70] bg-[#3E1828] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-md max-w-[calc(100%-24px)] text-center animate-pop-in"
       >
         {toast}
       </div>
@@ -27,18 +27,18 @@ export default function Toast() {
     <div
       role="status"
       aria-live="polite"
-      className="absolute inset-x-3 bottom-4 z-[70] bg-[#1E1B3A] text-white rounded-2xl p-3 shadow-[0_14px_34px_rgba(30,27,58,0.38)] border border-white/10 flex items-center gap-2.5 animate-pop-in"
+      className="absolute inset-x-3 bottom-4 z-[70] bg-[#3E1828] text-white rounded-2xl p-3 shadow-lg border border-white/10 flex items-center gap-2.5 animate-pop-in"
     >
-      <CheckCircle2 className="w-5 h-5 text-[#6EE7B7] flex-shrink-0" />
+      <CheckCircle2 className="w-5 h-5 text-[#F4A7B9] flex-shrink-0" />
       <div className="min-w-0 flex-1 text-right">
         <div className="text-xs font-extrabold leading-snug">{toast.message}</div>
-        {toast.subtitle && <div className="text-[11px] text-[#D8D3EC] truncate mt-0.5">{toast.subtitle}</div>}
+        {toast.subtitle && <div className="text-[11px] text-[#E9CDD6] truncate mt-0.5">{toast.subtitle}</div>}
       </div>
       {toast.actionLabel && toast.onAction && (
         <button
           type="button"
           onClick={handleAction}
-          className="flex-shrink-0 min-h-[38px] px-3.5 py-2 rounded-xl bg-white text-[#2E2468] hover:bg-[#F4F0FC] text-xs font-extrabold flex items-center gap-1.5 transition active:scale-[0.98]"
+          className="flex-shrink-0 min-h-[38px] px-3.5 py-2 rounded-xl bg-white text-[#8C2645] hover:bg-[#FCEEF2] text-xs font-extrabold flex items-center gap-1.5 transition active:scale-[0.98]"
         >
           <span>{toast.actionLabel}</span>
           <ExternalLink className="w-3.5 h-3.5" />

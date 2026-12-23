@@ -140,17 +140,17 @@ export default function FloatingBubble({ result, onOpen, onDismiss }) {
         <div
           className={`w-full h-full rounded-full flex items-center justify-center transition-all duration-150 border-2 ${
             overTarget
-              ? "scale-125 bg-[#E11D48] border-white text-white shadow-[0_10px_30px_rgba(225,29,72,0.45)]"
-              : "bg-[#1E1B3A]/75 border-white/70 text-white shadow-lg"
+              ? "scale-125 bg-[#9D1C3D] border-white text-white shadow-md"
+              : "bg-[#2A1821]/80 border-white/75 text-white shadow-md"
           }`}
         >
           <X className="w-7 h-7" strokeWidth={2.5} />
         </div>
-        <div className={`absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/90 text-[#1E1B3A] shadow transition-opacity ${armed ? "opacity-100" : "opacity-0"}`}>
+        <div className={`absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-[#F1E2E6] text-[#2A1821] shadow-sm transition-opacity ${armed ? "opacity-100" : "opacity-0"}`}>
           {overTarget ? "שחררי כדי להסתיר" : "גררי לכאן כדי להסתיר"}
         </div>
       </div>
-      {armed && <div className="absolute inset-x-0 bottom-0 h-40 z-20 pointer-events-none bg-gradient-to-t from-[#1E1B3A]/25 to-transparent animate-fade-in" />}
+      {armed && <div className="absolute inset-x-0 bottom-0 h-36 z-20 pointer-events-none bg-gradient-to-t from-[#2A1821]/20 to-transparent animate-fade-in" />}
 
       <div
         ref={ref}
@@ -178,17 +178,17 @@ export default function FloatingBubble({ result, onOpen, onDismiss }) {
           if (e.key === "Delete" || e.key === "Escape") onDismiss?.();
         }}
       >
-        <div className="rounded-2xl shadow-xl">
-          <BrandBadge dotClass={`${risk.dotBg} ${result.risk_level === "high" ? "animate-dot-pulse" : ""}`} />
+        <div className="rounded-full shadow-md">
+          <BrandBadge shape="circle" dotClass={`${risk.dotBg} ${result.risk_level === "high" ? "animate-dot-pulse" : ""}`} />
         </div>
-        <div className="bg-white/95 backdrop-blur rounded-2xl px-3.5 py-2.5 shadow-lg text-right flex-1 border border-[#EFEBF8] min-w-0">
+        <div className="bg-white rounded-2xl px-3.5 py-2.5 shadow-md text-right flex-1 border border-[#F1E2E6] min-w-0">
           <span className={`font-extrabold text-xs ${risk.badgeText}`}>
             {result.risk_level === "high" ? "סיכון גבוה" : "לשים לב"}
           </span>
           {result.title && result.title.trim() !== (result.risk_level === "high" ? "סיכון גבוה" : "לשים לב") && (
-            <span className="text-xs text-[#1E1B3A] font-medium"> · {result.title}</span>
+            <span className="text-xs text-[#2A1821] font-medium"> · {result.title}</span>
           )}
-          <div className="text-[10px] text-[#6B6584] mt-0.5">לחצי לפרטים · גררי למטה כדי להסתיר</div>
+          <div className="text-[10px] text-[#6D5863] mt-0.5">לחצי לפרטים · גררי למטה כדי להסתיר</div>
         </div>
       </div>
     </>

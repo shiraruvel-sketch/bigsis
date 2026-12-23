@@ -10,8 +10,8 @@ import { PERMISSIONS, requestPermission, showTestAlert } from "../services/nativ
 
 const SMALL_TOGGLE = {
   trackClassName: "w-12 h-7",
-  checkedClassName: "bg-[#4F3FA3] justify-start",
-  uncheckedClassName: "bg-[#D9D3E8] justify-end",
+  checkedClassName: "bg-[#C84B6E] justify-start",
+  uncheckedClassName: "bg-[#E2CFD5] justify-end",
   knobClassName: "w-5 h-5 shadow",
 };
 
@@ -43,11 +43,11 @@ export default function SettingsPage() {
       {native && <BackgroundProtectionCard />}
 
       <Card className="p-4 space-y-2.5">
-        <div className="font-extrabold text-sm text-[#1E1B3A] flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-[#5B3FD1]" />
+        <div className="font-extrabold text-sm text-[#2A1821] flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-[#B83B5E]" />
           <span>ליווי אוטומטי לאנשי קשר חדשים</span>
         </div>
-        <p className="text-xs text-[#6B6584]">
+        <p className="text-xs text-[#6D5863]">
           מי שלא שמור אצלך וכותב לך לראשונה מלווה אוטומטית לתקופה קצרה. אם לא זוהה כלום — הוא עובר לרשימת
           ״טרם הוחלט״ במסך הראשי.
         </p>
@@ -65,22 +65,22 @@ export default function SettingsPage() {
       {!native && notificationsSupported() && (
         <Card className="p-4 flex items-center justify-between gap-3">
           <div>
-            <div className="font-extrabold text-sm text-[#1E1B3A] flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#5B3FD1]" />
+            <div className="font-extrabold text-sm text-[#2A1821] flex items-center gap-2">
+              <Bell className="w-4 h-4 text-[#B83B5E]" />
               <span>התראות מערכת</span>
             </div>
-            <p className="text-[11px] text-[#6B6584] mt-0.5">התראה כשהאפליקציה ברקע וזוהה משהו מדאיג</p>
+            <p className="text-[11px] text-[#6D5863] mt-0.5">התראה כשהאפליקציה ברקע וזוהה משהו מדאיג</p>
           </div>
           <ToggleSwitch checked={Boolean(settings.notifications)} onToggle={toggleNotifications} label="התראות מערכת" {...SMALL_TOGGLE} />
         </Card>
       )}
 
       <Card className="p-4 space-y-3">
-        <div className="font-extrabold text-sm text-[#1E1B3A] flex items-center gap-2">
-          <Lock className="w-4 h-4 text-[#5B3FD1]" />
+        <div className="font-extrabold text-sm text-[#2A1821] flex items-center gap-2">
+          <Lock className="w-4 h-4 text-[#B83B5E]" />
           <span>פרטיות ומחיקת נתונים</span>
         </div>
-        <p className="text-xs text-[#6B6584]">
+        <p className="text-xs text-[#6D5863]">
           {native && "ההודעות נקראות מההתראות רק משיחות עם מי שברשימה, ורק כשההגנה פעילה. "}
           השרת לא שומר שיחות. במכשיר שלך בלבד נשמרים: שמות השיחות במעקב, תיעוד התראות שזוהו (כולל ציטוט ההודעה להפקת דוח PDF), אנשי החירום וההגדרות.
         </p>
@@ -98,11 +98,11 @@ export default function SettingsPage() {
 
       {confirmReset && (
         <Modal title="אישור מחיקת נתונים" onClose={() => setConfirmReset(false)} className="space-y-4">
-          <h3 className="font-extrabold text-lg text-[#BE123C]">למחוק את כל הנתונים?</h3>
-          <p className="text-sm text-[#433E59]">הפעולה תמחק את רשימת השיחות במעקב, הפרופילים, אנשי החירום וההגדרות מהמכשיר הזה.</p>
+          <h3 className="font-extrabold text-lg text-[#9D1C3D]">למחוק את כל הנתונים?</h3>
+          <p className="text-sm text-[#4A3640]">הפעולה תמחק את רשימת השיחות במעקב, הפרופילים, אנשי החירום וההגדרות מהמכשיר הזה.</p>
           <div className="grid grid-cols-2 gap-2.5">
             <Button variant="soft" size="sm" className="!text-sm" onClick={() => setConfirmReset(false)}>ביטול</Button>
-            <Button variant="danger" size="sm" className="!text-sm !shadow-none" onClick={reset}>כן, למחוק הכול</Button>
+            <Button variant="danger" size="sm" className="!text-sm" onClick={reset}>כן, למחוק הכול</Button>
           </div>
         </Modal>
       )}
@@ -128,28 +128,28 @@ function BackgroundProtectionCard() {
 
   return (
     <Card className="p-4 space-y-3">
-      <div className="font-extrabold text-sm text-[#1E1B3A] flex items-center gap-2">
-        <ShieldCheck className="w-4 h-4 text-[#5B3FD1]" />
+      <div className="font-extrabold text-sm text-[#2A1821] flex items-center gap-2">
+        <ShieldCheck className="w-4 h-4 text-[#B83B5E]" />
         <span>הרשאות והגנה ברקע</span>
       </div>
       <ul className="space-y-2">
         {PERMISSIONS.map((p) => {
           const ok = Boolean(nativeStatus?.[p.key]);
           return (
-            <li key={p.key} className="flex items-center justify-between gap-2 bg-[#F8F6FD] rounded-2xl px-3 py-2.5">
+            <li key={p.key} className="flex items-center justify-between gap-2 bg-[#FDF9FA] border border-[#F1E2E6] rounded-2xl px-3 py-2.5">
               <div className="min-w-0">
-                <div className="text-xs font-bold text-[#1E1B3A]">{p.title}</div>
-                {!p.required && <div className="text-[10px] text-[#7D7696]">מומלץ</div>}
+                <div className="text-xs font-bold text-[#2A1821]">{p.title}</div>
+                {!p.required && <div className="text-[10px] text-[#947E89]">מומלץ</div>}
               </div>
               {ok ? (
-                <span className="flex items-center gap-1 text-xs font-bold text-[#047857]">
+                <span className="flex items-center gap-1 text-xs font-bold text-[#28755E]">
                   <Check className="w-4 h-4" strokeWidth={3} /> מאושר
                 </span>
               ) : (
                 <button
                   type="button"
                   onClick={() => fix(p)}
-                  className="px-3 py-1.5 rounded-full bg-[#4F3FA3] text-white text-xs font-bold"
+                  className="px-3 py-1.5 rounded-full bg-[#C84B6E] hover:bg-[#B23D5E] text-white text-xs font-bold"
                 >
                   תיקון
                 </button>
@@ -158,7 +158,7 @@ function BackgroundProtectionCard() {
           );
         })}
       </ul>
-      <p className="text-[11px] text-[#6B6584]">
+      <p className="text-[11px] text-[#6D5863]">
         נתמכות עכשיו: וואטסאפ, טלגרם ואינסטגרם (הודעות ישירות). אם השם בהתראה שונה מהשם ששמרת — הוסיפי כינוי בפרופיל איש הקשר.
       </p>
       <div className="grid grid-cols-2 gap-2">
@@ -182,29 +182,29 @@ function ServerCard() {
 
   return (
     <Card className="p-4 space-y-3.5">
-      <div className="font-extrabold text-sm text-[#1E1B3A] flex items-center gap-2">
-        {settings.demoMode ? <WifiOff className="w-4 h-4 text-[#F59E0B]" /> : <Wifi className="w-4 h-4 text-[#10B981]" />}
+      <div className="font-extrabold text-sm text-[#2A1821] flex items-center gap-2">
+        {settings.demoMode ? <WifiOff className="w-4 h-4 text-[#D47A53]" /> : <Wifi className="w-4 h-4 text-[#349477]" />}
         <span>חיבור לצד השרת (FastAPI)</span>
       </div>
 
-      <div className="flex items-center justify-between bg-[#F8F6FD] p-3 rounded-2xl gap-3">
+      <div className="flex items-center justify-between bg-[#FDF9FA] border border-[#F1E2E6] p-3 rounded-2xl gap-3">
         <div>
-          <div className="text-xs font-bold text-[#1E1B3A]">מצב דמו מקומי</div>
-          <div className="text-[11px] text-[#6B6584]">ניתוח לפי כללים במכשיר, בלי שרת. כבי כדי לשלוח בקשות אמיתיות לשרת</div>
+          <div className="text-xs font-bold text-[#2A1821]">מצב דמו מקומי</div>
+          <div className="text-[11px] text-[#6D5863]">ניתוח לפי כללים במכשיר, בלי שרת. כבי כדי לשלוח בקשות אמיתיות לשרת</div>
         </div>
         <ToggleSwitch
           checked={settings.demoMode}
           onToggle={() => updateSettings({ demoMode: !settings.demoMode })}
           label="מצב דמו מקומי"
           trackClassName="w-12 h-7"
-          checkedClassName="bg-[#F59E0B] justify-start"
-          uncheckedClassName="bg-[#4F3FA3] justify-end"
+          checkedClassName="bg-[#D47A53] justify-start"
+          uncheckedClassName="bg-[#C84B6E] justify-end"
           knobClassName="w-5 h-5 shadow"
         />
       </div>
 
       <div>
-        <label htmlFor="api-base-url" className="block text-xs font-bold text-[#1E1B3A] mb-1">
+        <label htmlFor="api-base-url" className="block text-xs font-bold text-[#2A1821] mb-1">
           כתובת השרת (לבדיקה מטלפון ברשת הביתית)
         </label>
         <input
@@ -217,8 +217,8 @@ function ServerCard() {
           placeholder={getDefaultApiUrl()}
           className={`${INPUT_CLASS} text-xs font-mono text-left`}
         />
-        <p className="text-[11px] text-[#7D7696] mt-1">השאירי ריק לברירת המחדל. מטלפון ברשת הביתית:</p>
-        <p className="text-[11px] text-[#7D7696] text-left font-mono" dir="ltr">http://&lt;PC-IP&gt;:8000</p>
+        <p className="text-[11px] text-[#947E89] mt-1">השאירי ריק לברירת המחדל. מטלפון ברשת הביתית:</p>
+        <p className="text-[11px] text-[#947E89] text-left font-mono" dir="ltr">http://&lt;PC-IP&gt;:8000</p>
       </div>
 
       <Button variant="soft" size="sm" onClick={test} disabled={connection.state === "checking"}>
@@ -227,7 +227,7 @@ function ServerCard() {
       </Button>
 
       {connection.state === "online" && (
-        <div className="bg-[#ECFDF5] text-[#047857] rounded-2xl p-3 text-xs space-y-1">
+        <div className="bg-[#EDF7F3] text-[#28755E] rounded-2xl p-3 text-xs space-y-1">
           <div className="font-bold">השרת זמין ותקין!</div>
           <div>כתובת: <span dir="ltr">{getApiUrl()}</span></div>
           {connection.health.version && <div>גרסה: {connection.health.version}</div>}
@@ -240,7 +240,7 @@ function ServerCard() {
       )}
 
       {connection.state === "offline" && (
-        <div role="alert" className="bg-[#FFF1F3] text-[#BE123C] rounded-2xl p-3 text-xs">
+        <div role="alert" className="bg-[#FCE8EE] border border-[#E8A9BA] text-[#9D1C3D] rounded-2xl p-3 text-xs">
           {connection.error} <span dir="ltr">({getApiUrl()})</span>
         </div>
       )}

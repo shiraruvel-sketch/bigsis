@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">האחות הגדולה</string>
-    <string name="title_activity_main">האחות הגדולה</string>
+    <string name="app_name">BigSis</string>
+    <string name="title_activity_main">BigSis</string>
     <string name="package_name">com.bigsis.app</string>
     <string name="custom_url_scheme">com.bigsis.app</string>
 </resources>

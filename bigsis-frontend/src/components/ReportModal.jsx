@@ -63,13 +63,13 @@ export default function ReportModal() {
 
   return (
     <Modal title="דוח תיעוד" onClose={closeReport} className="max-h-[90%] flex flex-col">
-      <div className="flex items-center justify-between pb-3 border-b border-[#EFEBF8]">
+      <div className="flex items-center justify-between pb-3 border-b border-[#F1E2E6]">
         <div>
-          <h3 className="font-extrabold text-lg text-[#1E1B3A] flex items-center gap-1.5">
-            <FileText className="w-5 h-5 text-[#5B3FD1]" />
+          <h3 className="font-extrabold text-lg text-[#2A1821] flex items-center gap-1.5">
+            <FileText className="w-5 h-5 text-[#B83B5E]" />
             דוח תיעוד
           </h3>
-          <p className="text-[11px] text-[#6B6584]">
+          <p className="text-[11px] text-[#6D5863]">
             {report.subject} · {report.incidents.length} אירועים · תצוגה מקדימה של ה-PDF
           </p>
         </div>
@@ -77,24 +77,24 @@ export default function ReportModal() {
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto scroll-thin py-3">
-        <div ref={frameRef} className="w-full rounded-xl overflow-hidden shadow-[0_6px_24px_rgba(30,27,58,0.14)] border border-[#EFEBF8]">
+        <div ref={frameRef} className="w-full rounded-xl overflow-hidden shadow-[0_4px_18px_rgba(94,25,48,0.08)] border border-[#F1E2E6]">
           <div style={{ height: docHeight * scale, position: "relative" }}>
             <div
               ref={docRef}
               data-report-scale
               style={{ width: PAGE_W, transform: `scale(${scale})`, transformOrigin: "top right", position: "absolute", top: 0, right: 0 }}
-              className="bg-[#E9E5F2]"
+              className="bg-[#F3E6EA]"
             >
               <ReportDocument report={report} />
             </div>
           </div>
         </div>
-        <p className="text-[11px] text-center text-[#7D7696] mt-2">
+        <p className="text-[11px] text-center text-[#947E89] mt-2">
           הדוח לא כולל את התשובות המוצעות. הוא נשמר רק במכשיר שלך — את מחליטה אם ולמי להעביר.
         </p>
       </div>
 
-      <div className="pt-3 border-t border-[#EFEBF8] grid grid-cols-2 gap-2">
+      <div className="pt-3 border-t border-[#F1E2E6] grid grid-cols-2 gap-2">
         <Button variant="dark" size="sm" className="!py-3" onClick={save} disabled={saving}>
           {saving ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
           <span>{saving ? "מכינה PDF..." : "שמירה כ-PDF"}</span>

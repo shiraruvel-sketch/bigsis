@@ -36,20 +36,20 @@ export default function ExplanationCard({ result, quote, contact, platform, onCl
 
 function SafeCard({ onClose }) {
   return (
-    <div className="bg-white rounded-3xl p-5 shadow-[0_8px_30px_rgba(30,27,58,0.08)] border border-[#D1FAE5] text-right animate-pop-in">
+    <div className="bg-white rounded-3xl p-5 shadow-[0_4px_18px_rgba(94,25,48,0.05)] border border-[#C2E2D6] text-right animate-pop-in">
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-[#ECFDF5] flex items-center justify-center text-[#047857]">
+          <div className="w-11 h-11 rounded-2xl bg-[#EDF7F3] flex items-center justify-center text-[#28755E]">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="font-bold text-lg text-[#047857]">לא זוהה סיכון</h3>
-            <p className="text-xs text-[#6B6584]">ההודעה נראית תקינה לפי הניתוח</p>
+            <h3 className="font-bold text-lg text-[#28755E]">לא זוהה סיכון</h3>
+            <p className="text-xs text-[#6D5863]">ההודעה נראית תקינה לפי הניתוח</p>
           </div>
         </div>
         {onClose && <CloseButton onClick={onClose} />}
       </div>
-      <p className="text-sm text-[#433E59] leading-relaxed bg-[#F8F7FC] p-3.5 rounded-2xl">
+      <p className="text-sm text-[#4A3640] leading-relaxed bg-[#FDF9FA] p-3.5 rounded-2xl">
         לא זיהינו כאן דפוסים חריגים, אבל תמיד סמכי קודם כול על תחושת הבטן שלך. אם משהו עדיין מרגיש לך מוזר — מותר
         לך לעצור או להתייעץ.
       </p>
@@ -59,9 +59,9 @@ function SafeCard({ onClose }) {
 
 function Section({ n, title, first = false, children }) {
   return (
-    <section className={first ? "pt-1" : "pt-4 mt-4 border-t border-[#EFEBF8]"}>
-      <div className="text-[14px] font-extrabold text-[#1E1B3A] mb-2 flex items-center gap-2">
-        <span className="w-[22px] h-[22px] rounded-full bg-[#F4F0FC] border border-[#D9CEF5] text-[#5B3FD1] text-[11px] flex items-center justify-center flex-shrink-0">
+    <section className={first ? "pt-1" : "pt-4 mt-4 border-t border-[#F1E2E6]"}>
+      <div className="text-[14px] font-extrabold text-[#2A1821] mb-2 flex items-center gap-2">
+        <span className="w-[22px] h-[22px] rounded-full bg-[#FCEEF2] border border-[#ECC6D1] text-[#A63456] text-[11px] flex items-center justify-center flex-shrink-0">
           {n}
         </span>
         <span>{title}</span>
@@ -107,9 +107,9 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
           <div className={`text-[11px] font-extrabold ${risk.badgeText} flex items-center gap-1`}>
             <RiskDot className={`w-1.5 h-1.5 ${risk.dotBg}`} /> {risk.label}
           </div>
-          <h3 className="font-extrabold text-[17px] text-[#1E1B3A] leading-tight mt-0.5">{displayTitle}</h3>
+          <h3 className="font-extrabold text-[17px] text-[#2A1821] leading-tight mt-0.5">{displayTitle}</h3>
           {contact && (
-            <p className="text-[11px] text-[#6B6584] mt-0.5 truncate">
+            <p className="text-[11px] text-[#6D5863] mt-0.5 truncate">
               {contact.name}{app ? ` · ${platformLabel(app)}` : ""}
             </p>
           )}
@@ -121,7 +121,7 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
             type="button"
             onClick={onClose}
             aria-label="סגירת ההתראה"
-            className="w-11 h-11 rounded-full bg-[#F4F0FC] border border-[#D9CEF5] flex items-center justify-center text-[#2E2468] hover:bg-[#EAE3FA] transition flex-shrink-0"
+            className="w-11 h-11 rounded-full bg-[#FCEEF2] border border-[#ECC6D1] flex items-center justify-center text-[#8C2645] hover:bg-[#F7DCE4] transition flex-shrink-0"
           >
             <span aria-hidden="true" className="text-base font-extrabold leading-none">✕</span>
           </button>
@@ -135,8 +135,8 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
   const bodyContent = (
     <>
       {onTrial && (
-        <div className="mb-4 bg-[#F4F0FC] rounded-2xl p-3 flex items-center gap-2">
-          <p className="text-[11px] text-[#3B2F7E] leading-snug flex-1">
+        <div className="mb-4 bg-[#FCEEF2] rounded-2xl p-3 flex items-center gap-2">
+          <p className="text-[11px] text-[#7A2441] leading-snug flex-1">
             {contact.status === "trial" ? "זה איש קשר חדש שנמצא בליווי זמני." : "עדיין לא החלטת לגבי איש הקשר הזה."}
           </p>
           <button
@@ -145,7 +145,7 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
               promoteContact(contact.id);
               showToast(`${contact.name} נוסף למעקב הקבוע`);
             }}
-            className="flex-shrink-0 px-3 py-2 rounded-full bg-[#4F3FA3] text-white text-xs font-bold flex items-center gap-1"
+            className="flex-shrink-0 px-3 py-2 rounded-full bg-[#C84B6E] hover:bg-[#B23D5E] text-white text-xs font-bold flex items-center gap-1"
           >
             <UserPlus className="w-3.5 h-3.5" /> להוסיף למעקב קבוע
           </button>
@@ -155,11 +155,11 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
       {/* 1. What was said */}
       <Section n="1" title="מה נכתב" first>
         {cleanQuote ? (
-          <blockquote className="bg-[#F4F0FC] border border-[#D9CEF5] border-r-4 border-r-[#5B3FD1] rounded-2xl px-4 py-3 text-[14.5px] text-[#1E1B3A] leading-relaxed">
+          <blockquote className="bg-[#FFF6F8] border border-[#F0D3DC] border-r-4 border-r-[#C84B6E] rounded-2xl px-4 py-3 text-[14.5px] text-[#2A1821] leading-relaxed">
             ״{cleanQuote}״
           </blockquote>
         ) : (
-          <p className="text-xs text-[#6B6584] italic bg-[#F8F6FD] rounded-2xl px-3.5 py-2.5">
+          <p className="text-xs text-[#6D5863] italic bg-[#FDF9FA] rounded-2xl px-3.5 py-2.5">
             נבדק מתוך צילום מסך (ללא טקסט מוקלד).
           </p>
         )}
@@ -167,14 +167,14 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
 
       {/* 2. Why it was flagged */}
       <Section n="2" title="למה זה סומן">
-        {result.xray_explanation && <p className="text-sm text-[#35304D] leading-relaxed">{result.xray_explanation}</p>}
+        {result.xray_explanation && <p className="text-sm text-[#4A3640] leading-relaxed">{result.xray_explanation}</p>}
         {result.detected_patterns.length > 0 && (
           <>
             <button
               type="button"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
-              className="mt-2 text-xs font-semibold text-[#5B3FD1] flex items-center gap-1 hover:underline"
+              className="mt-2 text-xs font-semibold text-[#A63456] flex items-center gap-1 hover:underline"
             >
               {expanded ? "פחות פרטים" : "להרחבה"}
               {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -182,7 +182,7 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
             {expanded && (
               <div className="mt-2 flex flex-wrap gap-1.5 animate-fade-in">
                 {result.detected_patterns.map((p) => (
-                  <span key={p} className="text-[11px] font-bold text-[#3B2F7E] bg-[#F4F0FC] rounded-full px-2.5 py-1">{p}</span>
+                  <span key={p} className="text-[11px] font-bold text-[#8C2645] bg-[#FCEEF2] rounded-full px-2.5 py-1">{p}</span>
                 ))}
               </div>
             )}
@@ -194,8 +194,8 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
       <Section n="3" title="איך להתמודד">
         <ul className="space-y-2">
           {coping.map((t) => (
-            <li key={t} className="flex items-start gap-2 text-[13px] text-[#35304D] leading-snug">
-              <Check className="w-3.5 h-3.5 mt-0.5 text-[#10B981] flex-shrink-0" strokeWidth={3} />
+            <li key={t} className="flex items-start gap-2 text-[13px] text-[#4A3640] leading-snug">
+              <Check className="w-3.5 h-3.5 mt-0.5 text-[#349477] flex-shrink-0" strokeWidth={3} />
               <span>{t}</span>
             </li>
           ))}
@@ -207,14 +207,14 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
         <div className="space-y-2">
           {result.suggested_replies.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-[11px] font-bold text-[#6B6584]">תשובות מוכנות — העתקה בלחיצה:</div>
+              <div className="text-[11px] font-bold text-[#6D5863]">תשובות מוכנות — העתקה בלחיצה:</div>
               {result.suggested_replies.map((reply, index) => (
-                <div key={reply} className="flex items-center justify-between gap-2 bg-[#F8F6FD] border border-[#EFEBF8] rounded-full py-1.5 pr-4 pl-1.5">
-                  <span className="text-xs text-[#35304D] leading-snug">{reply}</span>
+                <div key={reply} className="flex items-center justify-between gap-2 bg-[#FDF9FA] border border-[#F1E2E6] rounded-full py-1.5 pr-4 pl-1.5">
+                  <span className="text-xs text-[#4A3640] leading-snug">{reply}</span>
                   <button
                     type="button"
                     onClick={() => handleCopy(reply, index)}
-                    className="flex-shrink-0 px-3 py-1.5 rounded-full bg-gradient-to-l from-[#4F3FA3] to-[#6348C9] text-white text-xs font-semibold flex items-center gap-1"
+                    className="flex-shrink-0 px-3 py-1.5 rounded-full bg-[#C84B6E] hover:bg-[#B23D5E] text-white text-xs font-semibold flex items-center gap-1 transition"
                   >
                     {copiedIndex === index ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedIndex === index ? "הועתק" : "העתקה"}</span>
@@ -228,18 +228,18 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
             לחסום את {contact?.name ? contact.name : "השולח"}
           </ActionButton>
           {showBlock && (
-            <div className="bg-[#F8F6FD] rounded-2xl p-3 text-xs text-[#35304D] space-y-1 animate-fade-in">
-              <div className="font-bold text-[#1E1B3A]">{app ? `איך חוסמים ב${platformLabel(app)}:` : "איך חוסמים:"}</div>
+            <div className="bg-[#FDF9FA] rounded-2xl p-3 text-xs text-[#4A3640] space-y-1 animate-fade-in border border-[#F1E2E6]">
+              <div className="font-bold text-[#2A1821]">{app ? `איך חוסמים ב${platformLabel(app)}:` : "איך חוסמים:"}</div>
               <div>{BLOCK_STEPS[app] || "בצ׳אט: לחיצה על השם למעלה ← ״חסימה״"}</div>
-              <div className="text-[#6B6584]">{BLOCK_NOTE}</div>
+              <div className="text-[#6D5863]">{BLOCK_NOTE}</div>
             </div>
           )}
 
-          <ActionButton icon={<MessageCircle className="w-4 h-4" />} tone="green" onClick={openHotlineWhatsApp}>
+          <ActionButton icon={<MessageCircle className="w-4 h-4" />} tone="berry" onClick={openHotlineWhatsApp}>
             פנייה למוקד 105 בוואטסאפ
           </ActionButton>
 
-          <ActionButton icon={<Users className="w-4 h-4" />} onClick={contactEmergency}>
+          <ActionButton icon={<Users className="w-4 h-4" />} tone="mauve" onClick={contactEmergency}>
             {emergencyContacts.length ? "לפנות לאיש החירום שבחרת" : "להוספת איש חירום"}
           </ActionButton>
         </div>
@@ -250,14 +250,14 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
           type="button"
           onClick={() => generateReport(report)}
           disabled={isGeneratingReport}
-          className="mt-4 w-full min-h-[44px] rounded-2xl bg-[#FBFAFF] border border-[#D9CEF5] hover:bg-[#F4F0FC] text-xs font-bold text-[#4F3FA3] flex items-center justify-center gap-1.5 py-2.5 px-3 transition disabled:opacity-60"
+          className="mt-4 w-full min-h-[44px] rounded-2xl bg-white border border-[#E8BDC9] hover:bg-[#FCEEF2] text-xs font-bold text-[#8C2645] flex items-center justify-center gap-1.5 py-2.5 px-3 transition disabled:opacity-60"
         >
           {isGeneratingReport ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FileText className="w-3.5 h-3.5" />}
           <span>לתעד את השיחה ולשמור כ-PDF</span>
         </button>
       )}
 
-      <p className="text-[11px] text-center text-[#7D7696] pt-2">את לא חייבת להחליט עכשיו. אפשר לצאת מהשיחה בכל רגע.</p>
+      <p className="text-[11px] text-center text-[#947E89] pt-2">את לא חייבת להחליט עכשיו. אפשר לצאת מהשיחה בכל רגע.</p>
     </>
   );
 
@@ -265,18 +265,18 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
     <div
       className={
         stickyHeader
-          ? "bg-white rounded-[28px] shadow-[0_14px_40px_rgba(30,27,58,0.16)] border border-[#EFEBF8] text-right flex flex-col max-h-[calc(100dvh-76px)] sm:max-h-[calc(100%-24px)] overflow-hidden"
-          : "bg-white rounded-[28px] p-5 shadow-[0_14px_40px_rgba(30,27,58,0.12)] border border-[#EFEBF8] text-right"
+          ? "bg-white rounded-[28px] shadow-[0_10px_30px_rgba(94,25,48,0.12)] border border-[#F1E2E6] text-right flex flex-col max-h-[calc(100dvh-76px)] sm:max-h-[calc(100%-24px)] overflow-hidden"
+          : "bg-white rounded-[28px] p-5 shadow-[0_4px_18px_rgba(94,25,48,0.06)] border border-[#F1E2E6] text-right"
       }
     >
       {stickyHeader ? (
         <>
-          <div className="px-5 pt-4 pb-3 border-b border-[#EFEBF8] bg-white flex-shrink-0">{headerContent}</div>
+          <div className="px-5 pt-4 pb-3 border-b border-[#F1E2E6] bg-white flex-shrink-0">{headerContent}</div>
           <div className="flex-1 min-h-0 overflow-y-auto scroll-thin px-5 pt-3.5 pb-5">{bodyContent}</div>
         </>
       ) : (
         <>
-          <div className="pb-3.5 mb-3.5 border-b border-[#EFEBF8]">{headerContent}</div>
+          <div className="pb-3.5 mb-3.5 border-b border-[#F1E2E6]">{headerContent}</div>
           {bodyContent}
         </>
       )}
@@ -297,8 +297,9 @@ function RiskCard({ result, quote, contact, platform, onClose, report, onCopyRep
 
 function ActionButton({ icon, children, onClick, tone = "soft" }) {
   const tones = {
-    soft: "bg-[#F4F0FC] hover:bg-[#EAE3FA] text-[#3B2F7E]",
-    green: "bg-[#ECFDF5] hover:bg-[#D1FAE5] text-[#065F46]",
+    soft: "bg-[#FCEEF2] hover:bg-[#F7DCE4] text-[#8C2645]",
+    berry: "bg-[#F9E2EA] hover:bg-[#F3D0DC] text-[#7A1F3C] border border-[#E8BCCB]",
+    mauve: "bg-[#F5ECEF] hover:bg-[#ECE0E4] text-[#6A2842]",
   };
   return (
     <button type="button" onClick={onClick} className={`w-full rounded-2xl py-2.5 px-3.5 text-sm font-bold flex items-center gap-2 transition ${tones[tone]}`}>

@@ -53,7 +53,7 @@ function Progress({ count, index }) {
   return (
     <div className="flex gap-1.5 mb-6" aria-hidden="true">
       {Array.from({ length: count }, (_, i) => (
-        <span key={i} className={`h-1.5 flex-1 rounded-full transition ${i <= index ? "bg-[#4F3FA3]" : "bg-[#E5DDF7]"}`} />
+        <span key={i} className={`h-1.5 flex-1 rounded-full transition ${i <= index ? "bg-[#C84B6E]" : "bg-[#F0DCE2]"}`} />
       ))}
     </div>
   );
@@ -67,17 +67,20 @@ function Intro({ onNext }) {
   ];
   return (
     <>
-      <h1 className="text-[28px] font-extrabold text-[#1E1B3A] leading-tight">היי, אני האחות הגדולה 💜</h1>
-      <p className="text-sm text-[#6B6584] mt-1 mb-5">רגע לפני שמתחילות — שלושה דברים חשובים:</p>
+      <img src="/icons/bigsis-logo.png" alt="BigSis" className="w-20 h-auto mb-3 object-contain" />
+      <h1 className="text-[28px] font-extrabold text-[#2A1821] leading-tight">
+        היי, אני <span className="text-[#C24366]">BigSis</span>
+      </h1>
+      <p className="text-sm text-[#6D5863] mt-1 mb-5">רגע לפני שמתחילות — שלושה דברים חשובים:</p>
       <div className="space-y-3 flex-1">
         {points.map(({ icon: Icon, title, text }) => (
           <Card key={title} className="p-4 flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#F4F0FC] text-[#5B3FD1] flex items-center justify-center flex-shrink-0">
+            <div className="w-10 h-10 rounded-2xl bg-[#FCEEF2] text-[#B83B5E] flex items-center justify-center flex-shrink-0">
               <Icon className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-extrabold text-[15px] text-[#1E1B3A]">{title}</div>
-              <p className="text-xs text-[#6B6584] mt-0.5 leading-relaxed">{text}</p>
+              <div className="font-extrabold text-[15px] text-[#2A1821]">{title}</div>
+              <p className="text-xs text-[#6D5863] mt-0.5 leading-relaxed">{text}</p>
             </div>
           </Card>
         ))}
@@ -103,20 +106,20 @@ function PermissionStep({ perm, granted, sdk, onNext }) {
       <div className="flex-1 flex flex-col items-center text-center pt-6">
         <div
           className={`w-24 h-24 rounded-[32px] flex items-center justify-center mb-6 transition ${
-            granted ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#F4F0FC] text-[#5B3FD1]"
+            granted ? "bg-[#EDF7F3] text-[#28755E]" : "bg-[#FCEEF2] text-[#B83B5E]"
           }`}
         >
           {granted ? <Check className="w-12 h-12" strokeWidth={3} /> : <Icon className="w-11 h-11" />}
         </div>
-        <h2 className="text-2xl font-extrabold text-[#1E1B3A]">{perm.title}</h2>
-        <p className="text-sm text-[#433E59] mt-3 leading-relaxed max-w-[300px]">{perm.why}</p>
-        {granted && <p className="mt-4 text-sm font-bold text-[#047857]">אושר ✓</p>}
+        <h2 className="text-2xl font-extrabold text-[#2A1821]">{perm.title}</h2>
+        <p className="text-sm text-[#4A3640] mt-3 leading-relaxed max-w-[300px]">{perm.why}</p>
+        {granted && <p className="mt-4 text-sm font-bold text-[#28755E]">אושר ✓</p>}
 
         {!granted && asked && needsRestrictedHint && (
-          <div className="mt-5 bg-[#FFFBEB] border border-[#FCD34D] rounded-2xl p-3 text-xs text-[#78350F] text-right leading-relaxed">
+          <div className="mt-5 bg-[#FDF2EC] border border-[#ECC9B8] rounded-2xl p-3 text-xs text-[#743C23] text-right leading-relaxed">
             כתוב ״הגדרה מוגבלת״? זה קורה באפליקציות שהותקנו לא מהחנות. פתחי את ״פרטי האפליקציה״ ← ⋮ למעלה ←
             ״התרת הגדרות מוגבלות״, ואז חזרי לכאן.
-            <button type="button" onClick={openAppDetails} className="block mt-2 font-bold text-[#5B3FD1] underline">
+            <button type="button" onClick={openAppDetails} className="block mt-2 font-bold text-[#B83B5E] underline">
               פתיחת פרטי האפליקציה
             </button>
           </div>
@@ -197,16 +200,16 @@ function ContactsStep({ native, onNext }) {
   return (
     <>
       <div className="text-center">
-        <div className="w-16 h-16 mx-auto rounded-[24px] bg-[#F4F0FC] text-[#5B3FD1] flex items-center justify-center mb-3">
+        <div className="w-16 h-16 mx-auto rounded-[24px] bg-[#FCEEF2] text-[#B83B5E] flex items-center justify-center mb-3">
           <Users className="w-8 h-8" />
         </div>
-        <h2 className="text-2xl font-extrabold text-[#1E1B3A]">את מי ללוות?</h2>
-        <p className="text-sm text-[#433E59] mt-2 leading-relaxed">
+        <h2 className="text-2xl font-extrabold text-[#2A1821]">את מי ללוות?</h2>
+        <p className="text-sm text-[#4A3640] mt-2 leading-relaxed">
           בחרי מאנשי הקשר שלך את מי שכדאי ללוות. שיחות עם מי שלא תבחרי — לא נבדקות.
         </p>
       </div>
 
-      <div className="mt-3 bg-[#F4F0FC] rounded-2xl p-3 text-xs text-[#3B2F7E] flex items-start gap-2 leading-relaxed">
+      <div className="mt-3 bg-[#FCEEF2] rounded-2xl p-3 text-xs text-[#8C2645] flex items-start gap-2 leading-relaxed">
         <Sparkles className="w-4 h-4 flex-shrink-0 mt-0.5" />
         <span>
           ומי שלא שמור אצלך וכותב לך לראשונה (מספר לא מוכר או חשבון חדש)? אלווה אותו אוטומטית ל-{settings.trialDays} ימים,
@@ -217,16 +220,16 @@ function ContactsStep({ native, onNext }) {
       <div className="flex-1 min-h-0 mt-3 flex flex-col">
         {denied ? (
           <Card className="p-4 text-center space-y-2">
-            <p className="text-sm text-[#433E59]">כדי להציג את אנשי הקשר צריך לאשר גישה אליהם. הם נשארים רק בטלפון שלך.</p>
+            <p className="text-sm text-[#4A3640]">כדי להציג את אנשי הקשר צריך לאשר גישה אליהם. הם נשארים רק בטלפון שלך.</p>
             <Button size="sm" onClick={load}>לאישור גישה לאנשי הקשר</Button>
           </Card>
         ) : !book ? (
-          <p className="text-center text-sm text-[#6B6584] py-6">טוענת את אנשי הקשר...</p>
+          <p className="text-center text-sm text-[#6D5863] py-6">טוענת את אנשי הקשר...</p>
         ) : (
           <>
             <div className="flex items-center gap-2 mb-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#A39DB8]" />
+                <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#A58F99]" />
                 <input
                   type="search"
                   value={query}
@@ -239,7 +242,7 @@ function ContactsStep({ native, onNext }) {
               <button
                 type="button"
                 onClick={() => setSelected(selected.size === shown.length ? new Set() : new Set(shown.map(key)))}
-                className="text-xs font-bold text-[#5B3FD1] flex-shrink-0 px-1"
+                className="text-xs font-bold text-[#B83B5E] flex-shrink-0 px-1"
               >
                 {selected.size === shown.length && shown.length ? "ניקוי" : "בחירת הכול"}
               </button>
@@ -255,23 +258,23 @@ function ContactsStep({ native, onNext }) {
                       aria-checked={on}
                       onClick={() => toggle(c)}
                       className={`w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 border text-right transition ${
-                        on ? "border-[#CFC3F1] bg-[#FBFAFF]" : "border-[#EFEBF8] bg-white"
+                        on ? "border-[#E5B3C2] bg-[#FFF8FA]" : "border-[#F1E2E6] bg-white"
                       }`}
                     >
-                      <span className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ${on ? "bg-[#4F3FA3] text-white" : "border-2 border-[#D9D3E8]"}`}>
+                      <span className={`w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 ${on ? "bg-[#C84B6E] text-white" : "border-2 border-[#E2CFD5]"}`}>
                         {on && <Check className="w-4 h-4" strokeWidth={3} />}
                       </span>
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-bold text-[#1E1B3A] truncate">{c.name}</span>
-                        <span className="block text-[11px] text-[#6B6584]" dir="ltr">{c.phone}</span>
+                        <span className="block text-sm font-bold text-[#2A1821] truncate">{c.name}</span>
+                        <span className="block text-[11px] text-[#6D5863]" dir="ltr">{c.phone}</span>
                       </span>
                     </button>
                   </li>
                 );
               })}
-              {shown.length === 0 && <li className="text-center text-xs text-[#6B6584] py-4">לא נמצאו אנשי קשר</li>}
+              {shown.length === 0 && <li className="text-center text-xs text-[#6D5863] py-4">לא נמצאו אנשי קשר</li>}
             </ul>
-            <p className="text-[11px] text-[#7D7696] mt-2">
+            <p className="text-[11px] text-[#947E89] mt-2">
               מי שתבחרי ילווה בוואטסאפ ובטלגרם. אפשר להוסיף אפליקציות ושמות משתמש לכל אחד אחר כך.
             </p>
           </>
@@ -296,13 +299,13 @@ function Done({ status, native, onFinish }) {
       <div className="flex-1 flex flex-col items-center text-center pt-6">
         <div
           className={`w-24 h-24 rounded-[32px] flex items-center justify-center mb-6 ${
-            full ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFFBEB] text-[#B45309]"
+            full ? "bg-[#EDF7F3] text-[#28755E]" : "bg-[#FDF2EC] text-[#9A5536]"
           }`}
         >
           <ShieldCheck className="w-12 h-12" />
         </div>
-        <h2 className="text-2xl font-extrabold text-[#1E1B3A]">{full ? "ההגנה פעילה" : "ההגנה פעילה חלקית"}</h2>
-        <p className="text-sm text-[#433E59] mt-3 leading-relaxed max-w-[300px]">
+        <h2 className="text-2xl font-extrabold text-[#2A1821]">{full ? "ההגנה פעילה" : "ההגנה פעילה חלקית"}</h2>
+        <p className="text-sm text-[#4A3640] mt-3 leading-relaxed max-w-[300px]">
           {full
             ? "מעכשיו אני מלווה בשקט את השיחות שבחרת. אפשר לכבות אותי בכל רגע מהמסך הראשי."
             : "אפשר להשלים את ההרשאות שחסרות בכל זמן מההגדרות."}
@@ -310,12 +313,12 @@ function Done({ status, native, onFinish }) {
         {native && (
           <ul className="mt-5 space-y-2 text-sm text-right w-full max-w-[300px]">
             {PERMISSIONS.map((p) => (
-              <li key={p.key} className="flex items-center justify-between bg-white rounded-2xl px-4 py-2.5 border border-[#EFEBF8]">
-                <span className="text-[#1E1B3A] font-semibold">{p.title}</span>
+              <li key={p.key} className="flex items-center justify-between bg-white rounded-2xl px-4 py-2.5 border border-[#F1E2E6]">
+                <span className="text-[#2A1821] font-semibold">{p.title}</span>
                 {status?.[p.key] ? (
-                  <Check className="w-5 h-5 text-[#10B981]" strokeWidth={3} />
+                  <Check className="w-5 h-5 text-[#349477]" strokeWidth={3} />
                 ) : (
-                  <span className="text-xs text-[#B45309] font-bold">חסר</span>
+                  <span className="text-xs text-[#9A5536] font-bold">חסר</span>
                 )}
               </li>
             ))}

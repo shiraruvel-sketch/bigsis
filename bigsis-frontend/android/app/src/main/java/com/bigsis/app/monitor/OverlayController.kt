@@ -24,9 +24,11 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.bigsis.app.R
 import kotlin.math.abs
 import kotlin.math.hypot
 
@@ -122,17 +124,13 @@ object OverlayController {
         val size = dp(ctx, 58)
         val c = FrameLayout(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(size, size)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#3B2F7E"), Color.parseColor("#6348C9")),
-            ).apply { shape = GradientDrawable.OVAL }
+            background = circleBg(Color.WHITE, stroke = Color.parseColor("#F1E2E6"), strokeDp = 1)
             elevation = dp(ctx, 8).toFloat()
-            contentDescription = "האחות הגדולה — לחצי לפרטים"
-            addView(TextView(ctx).apply {
-                text = "✓"
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
+            contentDescription = "BigSis — לחצי לפרטים"
+            addView(ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_bigsis_b)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(ctx, 7), dp(ctx, 7), dp(ctx, 7), dp(ctx, 7))
                 layoutParams = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             })
         }
@@ -142,14 +140,14 @@ object OverlayController {
         }
         c.addView(d)
         val l = TextView(ctx).apply {
-            setTextColor(Color.parseColor("#1E1B3A"))
+            setTextColor(Color.parseColor("#2A1821"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             typeface = Typeface.DEFAULT_BOLD
             maxWidth = dp(ctx, 190)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(ctx, 12), dp(ctx, 7), dp(ctx, 12), dp(ctx, 7))
-            background = rounded(Color.WHITE, 18f, ctx)
+            background = rounded(Color.WHITE, 18f, ctx, stroke = Color.parseColor("#F1E2E6"))
             elevation = dp(ctx, 6).toFloat()
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 marginStart = dp(ctx, 8); marginEnd = dp(ctx, 8)
@@ -256,21 +254,21 @@ object OverlayController {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            background = circleBg(Color.parseColor("#C01E1B3A"), stroke = Color.parseColor("#B3FFFFFF"), strokeDp = 2)
+            background = circleBg(Color.parseColor("#CC2A1821"), stroke = Color.parseColor("#B3FFFFFF"), strokeDp = 2)
             elevation = dp(ctx, 10).toFloat()
             contentDescription = "גררי לכאן כדי להסתיר את הבועה"
         }
         val hint = TextView(ctx).apply {
             text = "גררי לכאן כדי להסתיר"
-            setTextColor(Color.parseColor("#1E1B3A"))
+            setTextColor(Color.parseColor("#2A1821"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(ctx, 10), dp(ctx, 3), dp(ctx, 10), dp(ctx, 3))
-            background = rounded(Color.parseColor("#F2FFFFFF"), 12f, ctx)
+            background = rounded(Color.WHITE, 12f, ctx, stroke = Color.parseColor("#F1E2E6"))
         }
         val root = FrameLayout(ctx).apply {
             background = GradientDrawable(
-                GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Color.parseColor("#661E1B3A"), Color.TRANSPARENT),
+                GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Color.parseColor("#4D2A1821"), Color.TRANSPARENT),
             )
             clipChildren = false
             addView(hint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -334,9 +332,9 @@ object OverlayController {
         val ctx = appCtx ?: return
         c.animate().scaleX(if (on) 1.3f else 1f).scaleY(if (on) 1.3f else 1f).setDuration(120).start()
         c.background = if (on) {
-            circleBg(Color.parseColor("#E11D48"), stroke = Color.WHITE, strokeDp = 2)
+            circleBg(Color.parseColor("#9D1C3D"), stroke = Color.WHITE, strokeDp = 2)
         } else {
-            circleBg(Color.parseColor("#C01E1B3A"), stroke = Color.parseColor("#B3FFFFFF"), strokeDp = 2)
+            circleBg(Color.parseColor("#CC2A1821"), stroke = Color.parseColor("#B3FFFFFF"), strokeDp = 2)
         }
         targetHint?.text = if (on) "שחררי כדי להסתיר" else "גררי לכאן כדי להסתיר"
         if (on) tick(ctx)
@@ -551,7 +549,7 @@ object OverlayController {
     }
 
     fun riskColor(level: String): Int =
-        if (level == "high") Color.parseColor("#E8566F") else Color.parseColor("#F5A524")
+        if (level == "high") Color.parseColor("#C82850") else Color.parseColor("#D47A53")
 
     fun dp(ctx: Context, v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics).toInt()

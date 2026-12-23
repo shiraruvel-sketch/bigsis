@@ -3,7 +3,6 @@ package com.bigsis.app.monitor
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
@@ -11,9 +10,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.bigsis.app.R
 import com.bigsis.app.monitor.OverlayController.dp
 import com.bigsis.app.monitor.OverlayController.rounded
 import java.util.concurrent.Executors
@@ -37,18 +38,20 @@ class OverlayCard(
     private val alert: RiskAlert,
     private val host: OverlayController.CardHost,
 ) {
-    private val ink = Color.parseColor("#1E1B3A")
-    private val body = Color.parseColor("#35304D")
-    private val muted = Color.parseColor("#6B6584")
-    private val purple = Color.parseColor("#4F3FA3")
-    private val purpleDark = Color.parseColor("#2E2468")
-    private val accent = Color.parseColor("#5B3FD1")
-    private val soft = Color.parseColor("#F4F0FC")
-    private val dividerColor = Color.parseColor("#EFEBF8")
-    private val quoteBg = Color.parseColor("#F4F0FC")
-    private val quoteBorder = Color.parseColor("#D9CEF5")
-    private val redText = Color.parseColor("#BE123C")
-    private val greenCheck = Color.parseColor("#10B981")
+    private val ink = Color.parseColor("#2A1821")
+    private val body = Color.parseColor("#4A3640")
+    private val muted = Color.parseColor("#6D5863")
+    private val brand = Color.parseColor("#C84B6E")
+    private val brandDark = Color.parseColor("#8C2645")
+    private val accent = Color.parseColor("#B83B5E")
+    private val soft = Color.parseColor("#FCEEF2")
+    private val softAlt = Color.parseColor("#F5ECEF")
+    private val dividerColor = Color.parseColor("#F1E2E6")
+    private val quoteBg = Color.parseColor("#FFF6F8")
+    private val quoteBorder = Color.parseColor("#F0D3DC")
+    private val redText = Color.parseColor("#9D1C3D")
+    private val amberText = Color.parseColor("#9A5536")
+    private val greenCheck = Color.parseColor("#349477")
 
     private val r = alert.result
     private val high = r.riskLevel == "high"
@@ -96,7 +99,7 @@ class OverlayCard(
             r.replies.forEach { bodyColumn.addView(replyRow(it), lp(top = 6)) }
         }
         bodyColumn.addView(blockSection(), lp(top = 10))
-        bodyColumn.addView(button("פנייה למוקד 105 בוואטסאפ", Color.parseColor("#ECFDF5"), Color.parseColor("#065F46")) {
+        bodyColumn.addView(button("פנייה למוקד 105 בוואטסאפ", Color.parseColor("#F9E2EA"), Color.parseColor("#7A1F3C")) {
             host.leave()
             DeviceActions.openHotlineWhatsApp(ctx)
         }, lp(top = 8))
@@ -167,15 +170,11 @@ class OverlayCard(
             setPadding(dp(ctx, 18), dp(ctx, 14), dp(ctx, 12), dp(ctx, 12))
         }
         val badge = FrameLayout(ctx).apply {
-            val box = TextView(ctx).apply {
-                text = "✓"
-                setTextColor(Color.WHITE)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
-                typeface = Typeface.DEFAULT_BOLD
-                gravity = Gravity.CENTER
-                background = GradientDrawable(
-                    GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#3B2F7E"), Color.parseColor("#6348C9")),
-                ).apply { cornerRadius = dp(ctx, 14).toFloat() }
+            val box = ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_bigsis_b)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(ctx, 5), dp(ctx, 5), dp(ctx, 5), dp(ctx, 5))
+                background = rounded(Color.WHITE, 14f, ctx, stroke = dividerColor)
             }
             addView(box, FrameLayout.LayoutParams(dp(ctx, 44), dp(ctx, 44)).apply { setMargins(dp(ctx, 4), dp(ctx, 4), 0, 0) })
             addView(View(ctx).apply {
@@ -189,7 +188,7 @@ class OverlayCard(
         val titles = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 12), 0, dp(ctx, 6), 0)
-            addView(text("● $severityLabel", 11.5f, if (high) redText else Color.parseColor("#B45309"), bold = true))
+            addView(text("● $severityLabel", 11.5f, if (high) redText else amberText, bold = true))
             addView(text(resolvedTitle, 17.5f, ink, bold = true))
             val where = alert.platform?.let { " · ${it.label}" } ?: ""
             addView(text("${alert.contactName}$where", 12f, muted))
@@ -203,7 +202,7 @@ class OverlayCard(
             isFocusable = true
             val visual = TextView(ctx).apply {
                 text = "✕"
-                setTextColor(purpleDark)
+                setTextColor(brandDark)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
@@ -235,7 +234,7 @@ class OverlayCard(
             background = rounded(soft, 16f, ctx)
         }
         row.addView(
-            text("זה איש קשר חדש שנמצא בליווי זמני.", 12f, Color.parseColor("#3B2F7E")),
+            text("זה איש קשר חדש שנמצא בליווי זמני.", 12f, brandDark),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         val btn = smallButton("להוסיף למעקב קבוע") {}
@@ -312,18 +311,18 @@ class OverlayCard(
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10))
-            background = rounded(Color.parseColor("#F8F6FD"), 16f, ctx)
+            background = rounded(Color.parseColor("#FDF9FA"), 16f, ctx, stroke = dividerColor)
             val app = alert.platform?.label
             addView(text(if (app != null) "איך חוסמים ב$app:" else "איך חוסמים:", 12.5f, ink, bold = true))
             addView(text(Coping.blockSteps(alert.platform), 12.5f, body), lp(top = 4))
             addView(text(Coping.BLOCK_NOTE, 11.5f, muted), lp(top = 4))
-            addView(button("פתיחת הצ׳אט כדי לחסום", purple, Color.WHITE) {
+            addView(button("פתיחת הצ׳אט כדי לחסום", brand, Color.WHITE) {
                 host.leave()
                 DeviceActions.openChat(ctx, alert)
                 Toast.makeText(ctx, Coping.blockSteps(alert.platform), Toast.LENGTH_LONG).show()
             }, lp(top = 8))
         }
-        wrap.addView(button("לחסום את ${alert.contactName}", soft, purple) {
+        wrap.addView(button("לחסום את ${alert.contactName}", soft, brandDark) {
             steps.visibility = if (steps.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         })
         wrap.addView(steps, lp(top = 6))
@@ -336,7 +335,7 @@ class OverlayCard(
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             setPadding(dp(ctx, 12), dp(ctx, 10), dp(ctx, 12), dp(ctx, 10))
-            background = rounded(Color.parseColor("#F8F6FD"), 16f, ctx)
+            background = rounded(Color.parseColor("#FDF9FA"), 16f, ctx, stroke = dividerColor)
             addView(text("הדפוסים שזוהו:", 12f, ink, bold = true))
             r.patterns.forEach { addView(text("•  $it", 12f, body), lp(top = 4)) }
         }
@@ -356,7 +355,7 @@ class OverlayCard(
     private fun emergencySection(): View {
         val contacts = BigSisStore.state(ctx).emergency
         if (contacts.isEmpty()) {
-            return button("להוספת איש חירום עכשיו", soft, purple) {
+            return button("להוספת איש חירום עכשיו", softAlt, brandDark) {
                 host.leave()
                 DeviceActions.openApp(ctx, "/emergency")
             }
@@ -371,14 +370,14 @@ class OverlayCard(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(ctx, 10), dp(ctx, 8), dp(ctx, 10), dp(ctx, 8))
-                background = rounded(Color.parseColor("#F8F6FD"), 16f, ctx)
+                background = rounded(Color.parseColor("#FDF9FA"), 16f, ctx, stroke = dividerColor)
             }
             row.addView(TextView(ctx).apply {
                 text = c.name.take(1)
-                setTextColor(Color.parseColor("#E11D48"))
+                setTextColor(accent)
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                background = rounded(Color.parseColor("#FFF4F1"), 12f, ctx)
+                background = rounded(soft, 12f, ctx)
             }, LinearLayout.LayoutParams(dp(ctx, 34), dp(ctx, 34)))
             row.addView(text("${c.name} · ${c.relation}", 13f, ink, bold = true).apply {
                 setPadding(dp(ctx, 10), 0, dp(ctx, 6), 0)
@@ -393,7 +392,7 @@ class OverlayCard(
             list.addView(row, lp(top = 6))
         }
         list.addView(text("ההודעה: ״${DeviceActions.HELP_MESSAGE}״ — בלי שום תוכן מהשיחה.", 11f, muted), lp(top = 4))
-        wrap.addView(button("לפנות לאיש החירום שבחרת", soft, purple) {
+        wrap.addView(button("לפנות לאיש החירום שבחרת", softAlt, brandDark) {
             list.visibility = if (list.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         })
         wrap.addView(list)
@@ -406,7 +405,7 @@ class OverlayCard(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(ctx, 14), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6))
-            background = rounded(Color.parseColor("#F8F6FD"), 22f, ctx, stroke = dividerColor)
+            background = rounded(Color.parseColor("#FDF9FA"), 22f, ctx, stroke = dividerColor)
         }
         row.addView(text(reply, 12.5f, body), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         val copy = smallButton("העתקה") {}
@@ -448,13 +447,13 @@ class OverlayCard(
             gravity = Gravity.CENTER_VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             setPadding(dp(ctx, 14), dp(ctx, 10), dp(ctx, 10), dp(ctx, 10))
-            background = rounded(ink, 18f, ctx)
+            background = rounded(Color.parseColor("#3E1828"), 18f, ctx)
             elevation = dp(ctx, 4).toFloat()
         }
         val labels = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             addView(text("✓ הדוח נשמר בהצלחה", 13f, Color.WHITE, bold = true))
-            addView(text(saved.location, 11f, Color.parseColor("#D8D3EC")))
+            addView(text(saved.location, 11f, Color.parseColor("#E9CDD6")))
         }
         bar.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
             marginEnd = dp(ctx, 8)
@@ -462,7 +461,7 @@ class OverlayCard(
 
         val openBtn = TextView(ctx).apply {
             text = "פתחי דוח"
-            setTextColor(purpleDark)
+            setTextColor(brandDark)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -520,13 +519,13 @@ class OverlayCard(
 
     private fun outlinedButton(label: String, onClick: () -> Unit) = TextView(ctx).apply {
         text = label
-        setTextColor(purple)
+        setTextColor(brandDark)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         minHeight = dp(ctx, 44)
         setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
-        background = rounded(Color.parseColor("#FBFAFF"), 16f, ctx, stroke = quoteBorder)
+        background = rounded(Color.WHITE, 16f, ctx, stroke = quoteBorder)
         setOnClickListener { onClick() }
     }
 
@@ -537,7 +536,7 @@ class OverlayCard(
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
         setPadding(dp(ctx, 14), dp(ctx, 7), dp(ctx, 14), dp(ctx, 7))
-        background = rounded(purple, 18f, ctx)
+        background = rounded(brand, 18f, ctx)
         setOnClickListener { onClick() }
     }
 
