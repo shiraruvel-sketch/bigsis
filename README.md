@@ -27,6 +27,6 @@ Reports of online harm to youth in Israel (105 Hotline) surged by 70% to over 16
 - **Efrat Gvirtz** ([@EFRAT537](https://github.com/EFRAT537)) – Product & research, AI prompt engineering, local conversation memory module (`PR #1`)
 - **Shira Ruvel** ([@shiraruvel-sketch](https://github.com/shiraruvel-sketch)) – Architecture, Android & full-stack integration
 - **May Raz**
-- **Sivan Yosupov**
+- - **Sivan Yosupov** ([@sivan-yosupov](https://github.com/sivan-yosupov)) – Frontend Development, Product, Specification & UI/UX Design
 - **Racheli Himmelman**
 - **Mentor:** Ori Itzhaki
