@@ -5,6 +5,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -184,11 +187,23 @@ class OverlayCard(
         row.addView(badge)
 
         val severityLabel = if (high) "סיכון גבוה" else "לשים לב"
+        val severityView = text("● $severityLabel", 11.5f, if (high) redText else amberText, bold = true).apply {
+            if (!high) {
+                text = SpannableString("● $severityLabel").apply {
+                    setSpan(
+                        ForegroundColorSpan(OverlayController.riskColor(r.riskLevel)),
+                        0,
+                        1,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
+            }
+        }
         val resolvedTitle = r.title.trim().ifEmpty { if (high) "הודעה חריגה" else "שווה לשים לב" }
         val titles = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(ctx, 12), 0, dp(ctx, 6), 0)
-            addView(text("● $severityLabel", 11.5f, if (high) redText else amberText, bold = true))
+            addView(severityView)
             addView(text(resolvedTitle, 17.5f, ink, bold = true))
             val where = alert.platform?.let { " · ${it.label}" } ?: ""
             addView(text("${alert.contactName}$where", 12f, muted))

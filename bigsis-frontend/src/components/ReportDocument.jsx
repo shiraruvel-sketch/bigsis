@@ -218,7 +218,9 @@ function Incident({ inc, n }) {
       <div style={{ background: levelBg(inc.level), padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <div style={{ fontSize: 14, fontWeight: 800 }}>
           אירוע {n}
-          <span style={{ color: levelColor(inc.level), marginRight: 10, fontSize: 12 }}>● {LEVEL_LABEL[inc.level]}</span>
+          <span style={{ color: levelColor(inc.level), marginRight: 10, fontSize: 12 }}>
+            <span style={inc.level === "medium" ? { color: "#EAB308" } : undefined}>●</span> {LEVEL_LABEL[inc.level]}
+          </span>
         </div>
         <div style={{ fontSize: 11.5, color: C.body, fontWeight: 600 }}>
           {formatStamp(inc.at)}{inc.platform ? ` · ${inc.platform}` : ""}
@@ -242,7 +244,9 @@ function Incident({ inc, n }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <span style={{ fontSize: 15, fontWeight: 800, color: C.ink }}>{inc.title}</span>
             <span style={{ fontSize: 11, fontWeight: 700, color: levelColor(inc.level), background: levelBg(inc.level), borderRadius: 20, padding: "0 10px", lineHeight: "22px", height: 22, display: "inline-block" }}>
-              <span data-nudge="">● {LEVEL_LABEL[inc.level]}</span>
+              <span data-nudge="">
+                <span style={inc.level === "medium" ? { color: "#EAB308" } : undefined}>●</span> {LEVEL_LABEL[inc.level]}
+              </span>
             </span>
           </div>
         </div>

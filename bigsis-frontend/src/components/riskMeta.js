@@ -16,7 +16,7 @@ const RISK = {
     subtitle: "זוהו ניסוחים ששווה לעצור לגביהם",
     badgeBg: "bg-[#FDF2EC]",
     badgeText: "text-[#9A5536]",
-    dotBg: "bg-[#D47A53]",
+    dotBg: "bg-[#EAB308]",
     borderColor: "border-[#ECC9B8]",
     avatarBg: "bg-[#FDF2EC] text-[#9A5536]",
   },

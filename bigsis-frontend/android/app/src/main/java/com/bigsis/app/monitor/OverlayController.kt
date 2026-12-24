@@ -549,7 +549,7 @@ object OverlayController {
     }
 
     fun riskColor(level: String): Int =
-        if (level == "high") Color.parseColor("#C82850") else Color.parseColor("#D47A53")
+        if (level == "high") Color.parseColor("#C82850") else Color.parseColor("#EAB308")
 
     fun dp(ctx: Context, v: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), ctx.resources.displayMetrics).toInt()
